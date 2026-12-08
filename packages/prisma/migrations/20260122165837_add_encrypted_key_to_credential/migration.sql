@@ -1,2 +1,2 @@
 -- AlterTable
-ALTER TABLE "public"."Credential" ADD COLUMN     "encryptedKey" TEXT;
+ALTER TABLE "calcom"."Credential" ADD COLUMN     "encryptedKey" TEXT;

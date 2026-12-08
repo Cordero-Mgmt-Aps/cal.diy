@@ -1,5 +1,5 @@
 -- CreateEnum
-CREATE TYPE "public"."BookingReportStatus" AS ENUM ('PENDING', 'DISMISSED', 'BLOCKED');
+CREATE TYPE "calcom"."BookingReportStatus" AS ENUM ('PENDING', 'DISMISSED', 'BLOCKED');
 
 -- AlterTable
-ALTER TABLE "public"."BookingReport" ADD COLUMN     "status" "public"."BookingReportStatus" NOT NULL DEFAULT 'PENDING';
+ALTER TABLE "calcom"."BookingReport" ADD COLUMN     "status" "calcom"."BookingReportStatus" NOT NULL DEFAULT 'PENDING';

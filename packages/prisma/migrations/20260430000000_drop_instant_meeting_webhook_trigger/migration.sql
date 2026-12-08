@@ -1,9 +1,9 @@
 BEGIN;
-UPDATE "public"."Webhook"
-SET "eventTriggers" = array_remove("eventTriggers", 'INSTANT_MEETING'::"public"."WebhookTriggerEvents")
-WHERE "eventTriggers" @> ARRAY['INSTANT_MEETING']::"public"."WebhookTriggerEvents"[];
+UPDATE "calcom"."Webhook"
+SET "eventTriggers" = array_remove("eventTriggers", 'INSTANT_MEETING'::"calcom"."WebhookTriggerEvents")
+WHERE "eventTriggers" @> ARRAY['INSTANT_MEETING']::"calcom"."WebhookTriggerEvents"[];
 
-CREATE TYPE "public"."WebhookTriggerEvents_new" AS ENUM (
+CREATE TYPE "calcom"."WebhookTriggerEvents_new" AS ENUM (
   'BOOKING_CREATED',
   'BOOKING_PAYMENT_INITIATED',
   'BOOKING_PAID',
@@ -24,10 +24,10 @@ CREATE TYPE "public"."WebhookTriggerEvents_new" AS ENUM (
   'DELEGATION_CREDENTIAL_ERROR',
   'WRONG_ASSIGNMENT_REPORT'
 );
-ALTER TABLE "public"."Webhook"
-ALTER COLUMN "eventTriggers" TYPE "public"."WebhookTriggerEvents_new"[]
-USING ("eventTriggers"::text::"public"."WebhookTriggerEvents_new"[]);
-ALTER TYPE "public"."WebhookTriggerEvents" RENAME TO "WebhookTriggerEvents_old";
-ALTER TYPE "public"."WebhookTriggerEvents_new" RENAME TO "WebhookTriggerEvents";
-DROP TYPE "public"."WebhookTriggerEvents_old";
+ALTER TABLE "calcom"."Webhook"
+ALTER COLUMN "eventTriggers" TYPE "calcom"."WebhookTriggerEvents_new"[]
+USING ("eventTriggers"::text::"calcom"."WebhookTriggerEvents_new"[]);
+ALTER TYPE "calcom"."WebhookTriggerEvents" RENAME TO "WebhookTriggerEvents_old";
+ALTER TYPE "calcom"."WebhookTriggerEvents_new" RENAME TO "WebhookTriggerEvents";
+DROP TYPE "calcom"."WebhookTriggerEvents_old";
 COMMIT;

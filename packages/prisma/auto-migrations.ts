@@ -1,8 +1,9 @@
-import dotEnv from "dotenv";
 import { exec as execCb } from "node:child_process";
+import process from "node:process";
 import { promisify } from "node:util";
-
+import dotEnv from "dotenv";
 import { isPrismaAvailableCheck } from "./is-prisma-available-check";
+import { getMigrationDecision } from "./should-run-migrations";
 
 dotEnv.config({ path: "../../.env" });
 
@@ -14,17 +15,14 @@ const exec = promisify(execCb);
  * @see https://github.com/prisma/prisma/issues/4703#issuecomment-1447354363
  */
 async function main(): Promise<void> {
-  if (process.env.SKIP_DB_MIGRATIONS === "1") {
-    console.info("SKIP_DB_MIGRATIONS set, skipping migrations");
+  const decision = getMigrationDecision(process.env);
+  if (decision.action === "skip") {
+    console.info(`${decision.reason}, skipping migrations`);
     return;
   }
-  if (!process.env.DATABASE_URL) {
-    console.info("No DATABASE_URL found, skipping migrations");
-    return;
-  }
-  if (!process.env.DATABASE_DIRECT_URL) {
-    console.info("No DATABASE_DIRECT_URL found, skipping migrations");
-    return;
+  if (decision.action === "fail") {
+    console.error(decision.reason);
+    process.exit(1);
   }
   if (!(await isPrismaAvailableCheck())) {
     console.info("Prisma can't be initialized, skipping migrations");

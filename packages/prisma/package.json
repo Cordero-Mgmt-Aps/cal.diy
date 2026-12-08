@@ -19,6 +19,8 @@
     "dx": "yarn db-setup",
     "generate-schemas": "prisma generate && prisma format",
     "post-install": "yarn generate-schemas",
+    "schema-qualifiers:check": "node ./schema-qualifiers-cli.mjs --check",
+    "schema-qualifiers:rewrite": "node ./schema-qualifiers-cli.mjs --write",
     "seed-app-store": "ts-node --transpile-only ../../scripts/seed-app-store.ts",
     "delete-app": "ts-node --transpile-only ./delete-app.ts",
     "seed-basic": "ts-node --transpile-only ../../scripts/seed.ts",

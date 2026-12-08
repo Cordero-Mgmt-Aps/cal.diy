@@ -237,3 +237,135 @@ describe("getBookings - integration", () => {
     expect(bookingIds).toContain(booking1.id);
   });
 });
+
+describe("getBookings - integration - teamIds filter (raw SQL)", () => {
+  const teamTimestamp = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+  let owner: User;
+  let team: { id: number };
+  let parentEventType: EventType;
+  let childEventType: EventType;
+  let personalEventType: EventType;
+  let parentBooking: Booking;
+  let childBooking: Booking;
+  let unrelatedBooking: Booking;
+
+  const createBooking = async (suffix: string, eventTypeId: number, daysAhead: number): Promise<Booking> => {
+    const start = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000);
+    return prisma.booking.create({
+      data: {
+        uid: `getbookings-team-${suffix}-${teamTimestamp}`,
+        title: `Team filter ${suffix}`,
+        startTime: start,
+        endTime: new Date(start.getTime() + 30 * 60 * 1000),
+        userId: owner.id,
+        eventTypeId,
+        status: BookingStatus.ACCEPTED,
+      },
+    });
+  };
+
+  beforeAll(async () => {
+    owner = await prisma.user.create({
+      data: {
+        username: `getbookings-team-owner-${teamTimestamp}`,
+        email: `getbookings-team-owner-${teamTimestamp}@example.com`,
+        name: "GetBookings Team Owner",
+      },
+    });
+
+    team = await prisma.team.create({
+      data: {
+        name: `GetBookings Team ${teamTimestamp}`,
+        slug: `getbookings-team-${teamTimestamp}`,
+      },
+      select: { id: true },
+    });
+
+    parentEventType = await prisma.eventType.create({
+      data: {
+        title: `Parent ${teamTimestamp}`,
+        slug: `getbookings-parent-${teamTimestamp}`,
+        length: 30,
+        teamId: team.id,
+      },
+    });
+
+    childEventType = await prisma.eventType.create({
+      data: {
+        title: `Child ${teamTimestamp}`,
+        slug: `getbookings-child-${teamTimestamp}`,
+        length: 30,
+        userId: owner.id,
+        parentId: parentEventType.id,
+      },
+    });
+
+    personalEventType = await prisma.eventType.create({
+      data: {
+        title: `Personal ${teamTimestamp}`,
+        slug: `getbookings-personal-${teamTimestamp}`,
+        length: 30,
+        userId: owner.id,
+      },
+    });
+
+    parentBooking = await createBooking("parent", parentEventType.id, 7);
+    childBooking = await createBooking("child", childEventType.id, 8);
+    unrelatedBooking = await createBooking("unrelated", personalEventType.id, 9);
+  });
+
+  afterAll(async () => {
+    try {
+      const bookingIds = [parentBooking?.id, childBooking?.id, unrelatedBooking?.id].filter(Boolean);
+      if (bookingIds.length > 0) {
+        await prisma.booking.deleteMany({ where: { id: { in: bookingIds } } });
+      }
+      const childIds = [childEventType?.id, personalEventType?.id].filter(Boolean);
+      if (childIds.length > 0) {
+        await prisma.eventType.deleteMany({ where: { id: { in: childIds } } });
+      }
+      if (parentEventType?.id) {
+        await prisma.eventType.deleteMany({ where: { id: parentEventType.id } });
+      }
+      if (team?.id) {
+        await prisma.team.deleteMany({ where: { id: team.id } });
+      }
+      if (owner?.id) {
+        await prisma.user.deleteMany({ where: { id: owner.id } });
+      }
+    } catch (error) {
+      console.warn("Test cleanup failed:", error);
+    }
+  });
+
+  it("returns bookings of team event types and their managed children, and excludes unrelated ones", async () => {
+    const result = await getBookings({
+      user: { id: owner.id, email: owner.email, orgId: null },
+      prisma,
+      kysely,
+      bookingListingByStatus: ["upcoming"],
+      filters: { teamIds: [team.id] },
+      take: 50,
+      skip: 0,
+    });
+
+    const bookingIds = result.bookings.map((b) => b.id);
+    expect(bookingIds).toContain(parentBooking.id);
+    expect(bookingIds).toContain(childBooking.id);
+    expect(bookingIds).not.toContain(unrelatedBooking.id);
+  });
+
+  it("returns the unrelated booking when no teamIds filter is applied", async () => {
+    const result = await getBookings({
+      user: { id: owner.id, email: owner.email, orgId: null },
+      prisma,
+      kysely,
+      bookingListingByStatus: ["upcoming"],
+      filters: {},
+      take: 50,
+      skip: 0,
+    });
+
+    expect(result.bookings.map((b) => b.id)).toContain(unrelatedBooking.id);
+  });
+});

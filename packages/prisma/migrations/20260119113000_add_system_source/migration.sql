@@ -1,2 +1,2 @@
 -- AlterEnum
-ALTER TYPE "public"."BookingAuditSource" ADD VALUE 'system';
+ALTER TYPE "calcom"."BookingAuditSource" ADD VALUE 'system';

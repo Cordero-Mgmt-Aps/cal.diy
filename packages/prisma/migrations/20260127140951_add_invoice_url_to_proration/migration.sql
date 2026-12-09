@@ -1,2 +1,2 @@
 -- AlterTable
-ALTER TABLE "public"."MonthlyProration" ADD COLUMN     "invoiceUrl" TEXT;
+ALTER TABLE "calcom"."MonthlyProration" ADD COLUMN     "invoiceUrl" TEXT;

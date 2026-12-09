@@ -1,24 +1,24 @@
 -- CreateEnum
-CREATE TYPE "public"."SeatChangeType" AS ENUM ('ADDITION', 'REMOVAL');
+CREATE TYPE "calcom"."SeatChangeType" AS ENUM ('ADDITION', 'REMOVAL');
 
 -- CreateEnum
-CREATE TYPE "public"."ProrationStatus" AS ENUM ('PENDING', 'INVOICE_CREATED', 'CHARGED', 'FAILED', 'CANCELLED');
+CREATE TYPE "calcom"."ProrationStatus" AS ENUM ('PENDING', 'INVOICE_CREATED', 'CHARGED', 'FAILED', 'CANCELLED');
 
 -- AlterTable
-ALTER TABLE "public"."OrganizationBilling" ADD COLUMN     "billingPeriod" "public"."BillingPeriod",
+ALTER TABLE "calcom"."OrganizationBilling" ADD COLUMN     "billingPeriod" "calcom"."BillingPeriod",
 ADD COLUMN     "pricePerSeat" INTEGER,
 ADD COLUMN     "paidSeats" INTEGER;
 
 -- AlterTable
-ALTER TABLE "public"."TeamBilling" ADD COLUMN     "billingPeriod" "public"."BillingPeriod",
+ALTER TABLE "calcom"."TeamBilling" ADD COLUMN     "billingPeriod" "calcom"."BillingPeriod",
 ADD COLUMN     "pricePerSeat" INTEGER,
 ADD COLUMN     "paidSeats" INTEGER;
 
 -- CreateTable
-CREATE TABLE "public"."SeatChangeLog" (
+CREATE TABLE "calcom"."SeatChangeLog" (
     "id" TEXT NOT NULL,
     "teamId" INTEGER NOT NULL,
-    "changeType" "public"."SeatChangeType" NOT NULL,
+    "changeType" "calcom"."SeatChangeType" NOT NULL,
     "seatCount" INTEGER NOT NULL,
     "userId" INTEGER,
     "triggeredBy" INTEGER,
@@ -34,7 +34,7 @@ CREATE TABLE "public"."SeatChangeLog" (
 );
 
 -- CreateTable
-CREATE TABLE "public"."MonthlyProration" (
+CREATE TABLE "calcom"."MonthlyProration" (
     "id" TEXT NOT NULL,
     "teamId" INTEGER NOT NULL,
     "monthKey" TEXT NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE "public"."MonthlyProration" (
     "proratedAmount" INTEGER NOT NULL,
     "invoiceItemId" TEXT,
     "invoiceId" TEXT,
-    "status" "public"."ProrationStatus" NOT NULL DEFAULT 'PENDING',
+    "status" "calcom"."ProrationStatus" NOT NULL DEFAULT 'PENDING',
     "chargedAt" TIMESTAMP(3),
     "failedAt" TIMESTAMP(3),
     "failureReason" TEXT,
@@ -70,48 +70,48 @@ CREATE TABLE "public"."MonthlyProration" (
 );
 
 -- CreateIndex
-CREATE INDEX "SeatChangeLog_teamId_monthKey_idx" ON "public"."SeatChangeLog"("teamId", "monthKey");
+CREATE INDEX "SeatChangeLog_teamId_monthKey_idx" ON "calcom"."SeatChangeLog"("teamId", "monthKey");
 
 -- CreateIndex
-CREATE INDEX "SeatChangeLog_teamId_processedInProrationId_idx" ON "public"."SeatChangeLog"("teamId", "processedInProrationId");
+CREATE INDEX "SeatChangeLog_teamId_processedInProrationId_idx" ON "calcom"."SeatChangeLog"("teamId", "processedInProrationId");
 
 -- CreateIndex
-CREATE INDEX "SeatChangeLog_monthKey_idx" ON "public"."SeatChangeLog"("monthKey");
+CREATE INDEX "SeatChangeLog_monthKey_idx" ON "calcom"."SeatChangeLog"("monthKey");
 
 -- CreateIndex
-CREATE INDEX "MonthlyProration_monthKey_status_idx" ON "public"."MonthlyProration"("monthKey", "status");
+CREATE INDEX "MonthlyProration_monthKey_status_idx" ON "calcom"."MonthlyProration"("monthKey", "status");
 
 -- CreateIndex
-CREATE INDEX "MonthlyProration_status_idx" ON "public"."MonthlyProration"("status");
+CREATE INDEX "MonthlyProration_status_idx" ON "calcom"."MonthlyProration"("status");
 
 -- CreateIndex
-CREATE INDEX "MonthlyProration_teamId_idx" ON "public"."MonthlyProration"("teamId");
+CREATE INDEX "MonthlyProration_teamId_idx" ON "calcom"."MonthlyProration"("teamId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "MonthlyProration_teamId_monthKey_key" ON "public"."MonthlyProration"("teamId", "monthKey");
+CREATE UNIQUE INDEX "MonthlyProration_teamId_monthKey_key" ON "calcom"."MonthlyProration"("teamId", "monthKey");
 
 -- AddForeignKey
-ALTER TABLE "public"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "public"."Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "calcom"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "calcom"."Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_processedInProrationId_fkey" FOREIGN KEY ("processedInProrationId") REFERENCES "public"."MonthlyProration"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "calcom"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_processedInProrationId_fkey" FOREIGN KEY ("processedInProrationId") REFERENCES "calcom"."MonthlyProration"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_teamBillingId_fkey" FOREIGN KEY ("teamBillingId") REFERENCES "public"."TeamBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "calcom"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_teamBillingId_fkey" FOREIGN KEY ("teamBillingId") REFERENCES "calcom"."TeamBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_organizationBillingId_fkey" FOREIGN KEY ("organizationBillingId") REFERENCES "public"."OrganizationBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "calcom"."SeatChangeLog" ADD CONSTRAINT "SeatChangeLog_organizationBillingId_fkey" FOREIGN KEY ("organizationBillingId") REFERENCES "calcom"."OrganizationBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."MonthlyProration" ADD CONSTRAINT "MonthlyProration_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "public"."Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "calcom"."MonthlyProration" ADD CONSTRAINT "MonthlyProration_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "calcom"."Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."MonthlyProration" ADD CONSTRAINT "MonthlyProration_teamBillingId_fkey" FOREIGN KEY ("teamBillingId") REFERENCES "public"."TeamBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "calcom"."MonthlyProration" ADD CONSTRAINT "MonthlyProration_teamBillingId_fkey" FOREIGN KEY ("teamBillingId") REFERENCES "calcom"."TeamBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."MonthlyProration" ADD CONSTRAINT "MonthlyProration_organizationBillingId_fkey" FOREIGN KEY ("organizationBillingId") REFERENCES "public"."OrganizationBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "calcom"."MonthlyProration" ADD CONSTRAINT "MonthlyProration_organizationBillingId_fkey" FOREIGN KEY ("organizationBillingId") REFERENCES "calcom"."OrganizationBilling"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- Insert feature flag (disabled by default)
-INSERT INTO "public"."Feature" ("slug", "enabled", "description", "type", "stale", "lastUsedAt", "createdAt", "updatedAt")
+INSERT INTO "calcom"."Feature" ("slug", "enabled", "description", "type", "stale", "lastUsedAt", "createdAt", "updatedAt")
 VALUES ('monthly-proration', false, 'Monthly aggregated seat proration for annual plans', 'RELEASE', false, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT ("slug") DO NOTHING;

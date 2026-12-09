@@ -3,7 +3,7 @@ description: "Cache or restore if necessary"
 inputs:
   DATABASE_URL:
     required: false
-    default: "postgresql://postgres:postgres@localhost:5432/calendso"
+    default: "postgresql://postgres:postgres@localhost:5432/calendso?schema=calcom"
   path:
     required: false
     default: "backups/backup.sql"
@@ -34,14 +34,19 @@ runs:
       if: steps.cache-db.outputs.cache-hit != 'true'
       run: |
         mkdir -p $(dirname "${{ inputs.path }}")
+        # libpq rejects Prisma's ?schema= URI parameter, so strip the query string
         docker run --rm --network host \
           -v ${{ github.workspace }}:${{ github.workspace }} -w ${{ github.workspace }} \
-          postgres:18 pg_dump "${{ inputs.DATABASE_URL }}" -O -f ${{ inputs.path }}
+          postgres:18 pg_dump "${PG_URL%%\?*}" --schema=calcom -O -f ${{ inputs.path }}
       shell: bash
+      env:
+        PG_URL: ${{ inputs.DATABASE_URL }}
     - name: Postgres Backup Restore
       if: steps.cache-db.outputs.cache-hit == 'true'
       run: |
         docker run --rm -i --network host \
           -v ${{ github.workspace }}:${{ github.workspace }} -w ${{ github.workspace }} \
-          postgres:18 psql "${{ inputs.DATABASE_URL }}" -f ${{ inputs.path }}
+          postgres:18 psql "${PG_URL%%\?*}" -f ${{ inputs.path }}
       shell: bash
+      env:
+        PG_URL: ${{ inputs.DATABASE_URL }}

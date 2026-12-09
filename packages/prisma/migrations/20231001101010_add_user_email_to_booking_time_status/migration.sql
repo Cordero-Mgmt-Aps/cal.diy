@@ -1,8 +1,8 @@
--- View: public.BookingTimeStatus
+-- View: calcom.BookingTimeStatus
 
--- DROP VIEW public."BookingTimeStatus";
+-- DROP VIEW calcom."BookingTimeStatus";
 
-CREATE OR REPLACE VIEW public."BookingTimeStatus"
+CREATE OR REPLACE VIEW calcom."BookingTimeStatus"
  AS
  SELECT "Booking".id,
     "Booking".uid,

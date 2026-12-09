@@ -1,8 +1,8 @@
 -- AlterTable
-ALTER TABLE "public"."EventType" ADD COLUMN     "enablePerHostLocations" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "calcom"."EventType" ADD COLUMN     "enablePerHostLocations" BOOLEAN NOT NULL DEFAULT false;
 
 -- CreateTable
-CREATE TABLE "public"."HostLocation" (
+CREATE TABLE "calcom"."HostLocation" (
     "id" TEXT NOT NULL,
     "userId" INTEGER NOT NULL,
     "eventTypeId" INTEGER NOT NULL,
@@ -18,16 +18,16 @@ CREATE TABLE "public"."HostLocation" (
 );
 
 -- CreateIndex
-CREATE INDEX "HostLocation_credentialId_idx" ON "public"."HostLocation"("credentialId");
+CREATE INDEX "HostLocation_credentialId_idx" ON "calcom"."HostLocation"("credentialId");
 
 -- CreateIndex
-CREATE INDEX "HostLocation_eventTypeId_idx" ON "public"."HostLocation"("eventTypeId");
+CREATE INDEX "HostLocation_eventTypeId_idx" ON "calcom"."HostLocation"("eventTypeId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "HostLocation_userId_eventTypeId_key" ON "public"."HostLocation"("userId", "eventTypeId");
+CREATE UNIQUE INDEX "HostLocation_userId_eventTypeId_key" ON "calcom"."HostLocation"("userId", "eventTypeId");
 
 -- AddForeignKey
-ALTER TABLE "public"."HostLocation" ADD CONSTRAINT "HostLocation_userId_eventTypeId_fkey" FOREIGN KEY ("userId", "eventTypeId") REFERENCES "public"."Host"("userId", "eventTypeId") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "calcom"."HostLocation" ADD CONSTRAINT "HostLocation_userId_eventTypeId_fkey" FOREIGN KEY ("userId", "eventTypeId") REFERENCES "calcom"."Host"("userId", "eventTypeId") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "public"."HostLocation" ADD CONSTRAINT "HostLocation_credentialId_fkey" FOREIGN KEY ("credentialId") REFERENCES "public"."Credential"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "calcom"."HostLocation" ADD CONSTRAINT "HostLocation_credentialId_fkey" FOREIGN KEY ("credentialId") REFERENCES "calcom"."Credential"("id") ON DELETE SET NULL ON UPDATE CASCADE;

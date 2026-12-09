@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
+import { getSchemaFromConnectionString, getSearchPathOptions } from "./connection-schema";
 import { bookingIdempotencyKeyExtension } from "./extensions/booking-idempotency-key";
 import { disallowUndefinedDeleteUpdateManyExtension } from "./extensions/disallow-undefined-delete-update-many";
 import { excludeLockedUsersExtension } from "./extensions/exclude-locked-users";
@@ -8,16 +9,22 @@ import { excludePendingPaymentsExtension } from "./extensions/exclude-pending-pa
 import { PrismaClient, type Prisma } from "./generated/prisma/client";
 
 const connectionString = process.env.DATABASE_URL || "";
+const schema = getSchemaFromConnectionString(connectionString);
+const options = getSearchPathOptions(connectionString);
+const adapterOptions = schema ? { schema } : undefined;
 const pool =
   process.env.USE_POOL === "true" || process.env.USE_POOL === "1"
     ? new Pool({
         connectionString: connectionString,
+        options,
         max: 5,
         idleTimeoutMillis: 300000,
       })
     : undefined;
 
-const adapter = pool ? new PrismaPg(pool) : new PrismaPg({ connectionString });
+const adapter = pool
+  ? new PrismaPg(pool, adapterOptions)
+  : new PrismaPg({ connectionString, options }, adapterOptions);
 const prismaOptions: Prisma.PrismaClientOptions = {
   adapter,
 };
@@ -52,7 +59,11 @@ export const customPrisma = (options?: Prisma.PrismaClientOptions) => {
 
   if (options?.datasources?.db?.url) {
     const customConnectionString = options.datasources.db.url;
-    const customAdapter = new PrismaPg({ connectionString: customConnectionString });
+    const customSchema = getSchemaFromConnectionString(customConnectionString);
+    const customAdapter = new PrismaPg(
+      { connectionString: customConnectionString, options: getSearchPathOptions(customConnectionString) },
+      customSchema ? { schema: customSchema } : undefined
+    );
 
     const { datasources: _datasources, ...restOptions } = options;
     finalOptions = {

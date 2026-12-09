@@ -1,2 +1,2 @@
 -- AlterTable
-ALTER TABLE "public"."EventType" ADD COLUMN     "redirectUrlOnNoRoutingFormResponse" TEXT;
+ALTER TABLE "calcom"."EventType" ADD COLUMN     "redirectUrlOnNoRoutingFormResponse" TEXT;

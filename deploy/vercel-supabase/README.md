@@ -15,7 +15,7 @@ Both targets are shared. Only the `calcom` schema and the `calcom_app` role belo
 
 Both targets use the schema `calcom` and the role `calcom_app`, each with a different password.
 
-The admin (`postgres`) connection is used only for bootstrap, `verify.sql` and rollback. Migrations, the app and tests always connect as `calcom_app`.
+The admin (`postgres`) connection is used only for bootstrap, `verify.sql`, the read-only checks in sections 9 and 10, and rollback. Migrations, the app and tests always connect as `calcom_app`.
 
 Before you change anything on either project, take the isolation snapshot described in section 10.
 
@@ -57,6 +57,7 @@ DATABASE_DIRECT_URL=postgresql://calcom_app.<project-ref>:<password>@<pooler-hos
 - `DATABASE_URL` uses the transaction pooler (port 6543) with `pgbouncer=true`.
 - `DATABASE_DIRECT_URL` uses the session pooler on port 5432 of the same host. It is used for migrations. Vercel builds are IPv4-only, and the direct database host needs the IPv4 add-on, so use the session pooler instead.
 - URL-encode special characters in the password.
+- Right after the `calcom_app` password changes, the pooler can reject the role for a short while (it caches credentials). Retry the login after a minute before assuming the password is wrong, and test a login on both ports before you build the URLs.
 
 ## 5. Vercel project settings
 
@@ -67,6 +68,8 @@ DATABASE_DIRECT_URL=postgresql://calcom_app.<project-ref>:<password>@<pooler-hos
 | Node.js Version | 22.x |
 
 The root `yarn build` runs `turbo run build --filter=@calcom/web...`. Turbo builds `@calcom/prisma` first (`@calcom/prisma#build` runs `auto-migrations.ts`), so migrations are applied before the web app is built.
+
+The Node.js version must be 22.x. Any other version (for example 26.x) fails the install in the `@calcom/prisma` post-install step with `The property 'options.recursive' is no longer supported`. The setting lives only in the Vercel dashboard (Project Settings, Build and Deployment), not in the repository, so check it before the first deployment.
 
 ## 6. Environment variables
 
@@ -89,6 +92,25 @@ Also required:
 - `CRON_API_KEY`: authenticates the `/api/cron/*` routes.
 - `CRON_SECRET`: Vercel sends it as `Authorization: Bearer <value>` to cron paths. `/api/tasks/cron` and `/api/tasks/cleanup` accept only this variable. The calendar cron routes accept either.
 - `ENABLE_ASYNC_TASKER=false`
+- `NEXT_PUBLIC_DISABLE_SIGNUP=true` (Production): see "Closing signup" below.
+
+The list above is for Production. Preview needs only:
+
+- `DATABASE_URL` and `DATABASE_DIRECT_URL` (the development and preview project)
+- `PRODUCTION_DB_REF`
+- `NEXTAUTH_SECRET` and `CALENDSO_ENCRYPTION_KEY`, each with its own value, never Production's
+- `ENABLE_ASYNC_TASKER=false`
+
+Leave `NEXT_PUBLIC_WEBAPP_URL` and `NEXTAUTH_URL` unset in Preview: `apps/web/next.config.ts` derives `NEXT_PUBLIC_WEBAPP_URL` from Vercel's `VERCEL_URL` and `NEXTAUTH_URL` from that, so every preview gets its own URL. The build fails without `NEXTAUTH_SECRET` or `CALENDSO_ENCRYPTION_KEY`. Preview needs no cron variables (crons run only in Production) and no email settings (a missing `EMAIL_FROM` only logs a warning).
+
+Keep each `CALENDSO_ENCRYPTION_KEY` in the password manager. It encrypts stored credentials; if it is lost, they cannot be read again.
+
+### Closing signup
+
+Set `NEXT_PUBLIC_DISABLE_SIGNUP=true` in Production **before the first production build**. The value is inlined at build time, so changing it later needs a redeploy.
+
+- It closes `/signup` (redirect to `/auth/error`) and `POST /api/auth/signup` (403 "Signup is disabled"). A request that carries a team-invite token bypasses the API check, but no invite can exist before the first user does.
+- It does **not** affect `/auth/setup`. That page creates the first user as ADMIN, with the email already verified, whenever no user exists, and it is open to anyone until then. Section 9 covers claiming it.
 
 To find the cron variables in the code: `rg -n "CRON_SECRET|CRON_API_KEY" apps/web/app/api apps/web/pages/api packages/features/tasker`.
 
@@ -100,6 +122,14 @@ vercel env ls
 
 `DATABASE_URL` and `DATABASE_DIRECT_URL` must each be scoped to a single environment per value (one entry for Production, one for Preview), never "All Environments". `PRODUCTION_DB_REF` must be present for all three.
 
+Setting a Preview variable from the CLI: `vercel env add <NAME> preview` asks for a Git branch, and to apply the value to all Preview branches without a prompt it needs the value as a command-line argument, where it is visible in the process list and the shell history. To keep a secret off the command line, send it to the project environment API as JSON on stdin instead:
+
+```bash
+<command that prints the JSON body> | vercel api /v10/projects/<project-id>/env --input -
+```
+
+with a body such as `{"key": "<NAME>", "value": "<value>", "type": "sensitive", "target": ["preview"]}`. Production values can be piped straight into `vercel env add <NAME> production --sensitive`.
+
 ## 7. Migrations
 
 `yarn prisma migrate deploy` runs during the build, as `calcom_app`, guarded by `should-run-migrations.ts`:
@@ -107,6 +137,8 @@ vercel env ls
 - **Production build** (`VERCEL_ENV=production`) migrates the production database.
 - **Preview build** (`VERCEL_ENV=preview`) migrates the development and preview database. The build fails if either connection string contains `PRODUCTION_DB_REF`.
 - Other environments, and builds without `DATABASE_URL` or `DATABASE_DIRECT_URL`, skip migrations.
+
+The first build against an empty `calcom` schema applies every migration (several hundred) through the session pooler, so expect it to take noticeably longer than later builds. Let it finish; do not cancel it unless the log stops moving.
 
 What to look for in the build log:
 
@@ -133,13 +165,18 @@ Then re-run section 2. `bootstrap.sql` reuses the existing `calcom_app` role, so
 
 ## 9. Smoke test
 
-Deploy a preview first and confirm its build log shows the development and preview database was migrated. Then deploy production and, on the production URL:
+Deploy a preview first and confirm its build log shows the development and preview database was migrated. A branch pushed at a commit that is identical to one already deployed may not start a deployment at all (Vercel can skip it as unchanged). If nothing appears, create the deployment from the Git ref and commit SHA instead (the deployments API with a Git source), with no production target. Then deploy production, with `NEXT_PUBLIC_DISABLE_SIGNUP=true` already set (section 6), and, on the production URL:
 
-1. Sign up the first user.
+1. Claim the first admin as soon as the deployment is READY: open `/auth/setup` (or `/auth/login`, which redirects there while no user exists) and create the account. No email is needed. Then confirm that exactly one user exists, as `postgres`: `SELECT count(*) FROM calcom."users";` must return `1`. Open `/auth/setup` again: it must answer "No setup needed.".
 2. Create an event type.
 3. Book it while signed out.
 4. Open `/bookings` and see the booking.
 5. In the Vercel runtime logs, confirm there are no 5xx responses and no database errors such as `relation does not exist`.
+6. Confirm signup is closed: `/signup` redirects to `/auth/error`, and `POST /api/auth/signup` answers 403.
+
+If the user count is not `1`, or the account in it is not yours, someone else claimed `/auth/setup` first. Stop, roll back the target with section 11 and bootstrap it again (section 2) before any real data exists.
+
+Without an email provider there are no confirmation or password-reset emails, so keep the admin password in the password manager. An ADMIN without two-factor authentication is shown as an inactive admin in production until 2FA is enabled in its security settings.
 
 ## 10. Isolation checks
 
@@ -161,8 +198,10 @@ On the development and preview project, other applications keep changing their o
 Then confirm the Data API cannot reach the app tables, on each project:
 
 ```bash
-curl -i "https://<project-ref>.supabase.co/rest/v1/Booking" -H "apikey: <anon key>"
+curl -i "<project API URL>/rest/v1/Booking" -H "apikey: <anon key>"
 ```
+
+The project API URL and the anon key are in the Supabase dashboard (Connect, or Project Settings, API).
 
 Expect an error response (the table is not exposed), not rows.
 
@@ -174,6 +213,15 @@ SELECT * FROM <other_schema>.<other_table> LIMIT 1;
 CREATE TABLE public.isolation_check (i int);
 -- expected: ERROR: permission denied for schema public
 ```
+
+You do not need the `calcom_app` password for these checks. `bootstrap.sql` grants `calcom_app` to `postgres`, so from the admin connection run each statement on its own, inside a transaction that is rolled back:
+
+```sql
+BEGIN; SET LOCAL ROLE calcom_app; SELECT * FROM <other_schema>.<other_table> LIMIT 1; ROLLBACK;
+BEGIN; SET LOCAL ROLE calcom_app; CREATE TABLE public.isolation_check (i int); ROLLBACK;
+```
+
+Run them without `ON_ERROR_STOP`, since both are expected to fail. This tests the role's privileges only, not its login, the pooler or its stored `search_path`. If the other application's tables live only in `public`, the expected read error is `permission denied for table <other_table>`.
 
 ## 11. Rollback
 

@@ -16,12 +16,12 @@ test.describe("Onboarding", () => {
       });
       await user.apiLogin();
       await page.goto("/onboarding/getting-started");
-      await page.waitForURL("/onboarding/getting-started");
+      await page.waitForURL(/.*\/onboarding\/personal\/settings/);
 
-      await test.step("step 1 - Plan Selection", async () => {
-        await expect(page.getByTestId("onboarding-continue-btn")).toBeVisible();
-        await page.getByTestId("onboarding-continue-btn").click();
-        await page.waitForURL(/.*\/onboarding\/personal\/settings/);
+      await test.step("step 1 - Skips plan selection", async () => {
+        await expect(page.getByText("With my team")).toHaveCount(0);
+        await expect(page.getByText("For myself")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
       });
 
       await test.step("step 2 - Personal Settings", async () => {
@@ -49,4 +49,25 @@ test.describe("Onboarding", () => {
   testOnboarding(IdentityProvider.CAL);
   testOnboarding(IdentityProvider.SAML);
   testOnboarding(IdentityProvider.AZUREAD);
+
+  test("Team and organization onboarding URLs redirect to personal setup", async ({ page, users }) => {
+    const user = await users.create({ completedOnboarding: false, name: null });
+    await user.apiLogin();
+
+    for (const path of [
+      "/onboarding/teams",
+      "/onboarding/teams/details",
+      "/onboarding/organization/details",
+    ]) {
+      await page.goto(path);
+      await page.waitForURL(/.*\/onboarding\/personal\/settings/);
+    }
+  });
+
+  test("Signed-out visitors are sent to login", async ({ page }) => {
+    for (const path of ["/onboarding/getting-started", "/onboarding/teams/details"]) {
+      await page.goto(path);
+      await page.waitForURL(/.*\/auth\/login.*/);
+    }
+  });
 });

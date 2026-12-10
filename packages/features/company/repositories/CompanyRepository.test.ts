@@ -235,7 +235,7 @@ describe("CompanyRepository", () => {
   });
 
   describe("findUsersNotInTeam", () => {
-    it("searches name, email and username and excludes current members", async () => {
+    it("searches name, email and username and excludes current members and locked users", async () => {
       prismaMock.user.findMany.mockResolvedValue([]);
 
       await repository.findUsersNotInTeam({ teamId: 1, search: "an", take: 10 });
@@ -248,6 +248,7 @@ describe("CompanyRepository", () => {
               { email: { contains: "an", mode: "insensitive" } },
               { username: { contains: "an", mode: "insensitive" } },
             ],
+            locked: false,
             teams: { none: { teamId: 1 } },
           },
           orderBy: { name: "asc" },

@@ -201,6 +201,7 @@ export class CompanyRepository {
           { email: { contains: search, mode: "insensitive" } },
           { username: { contains: search, mode: "insensitive" } },
         ],
+        locked: false,
         teams: { none: { teamId } },
       },
       select: { id: true, name: true, username: true, email: true, avatarUrl: true },

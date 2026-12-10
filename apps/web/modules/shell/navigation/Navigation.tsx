@@ -4,6 +4,7 @@ import classNames from "@calcom/ui/classNames";
 import { useSession } from "next-auth/react";
 import { useMemo } from "react";
 import UnconfirmedBookingBadge from "../../bookings/components/UnconfirmedBookingBadge";
+import { useCompanyNavigationItem } from "../../company/hooks/useCompanyNavigationItem";
 import { KBarTrigger } from "../Kbar";
 import type { NavigationItemType } from "./NavigationItem";
 import { MobileNavigationItem, MobileNavigationMoreItem, NavigationItem } from "./NavigationItem";
@@ -11,7 +12,7 @@ import { useMobileMoreItems } from "./useMobileMoreItems";
 
 export const MORE_SEPARATOR_NAME = "more";
 
-const getNavigationItems = (): NavigationItemType[] => [
+const getNavigationItems = (companyItem: NavigationItemType | null): NavigationItemType[] => [
   {
     name: "event_types_page_title",
     href: "/event-types",
@@ -56,6 +57,7 @@ const getNavigationItems = (): NavigationItemType[] => [
       },
     ],
   },
+  ...(companyItem ? [companyItem] : []),
   {
     name: MORE_SEPARATOR_NAME,
     href: "/more",
@@ -64,8 +66,9 @@ const getNavigationItems = (): NavigationItemType[] => [
 ];
 
 const useNavigationItems = () => {
+  const companyItem = useCompanyNavigationItem();
   return useMemo(() => {
-    const items = getNavigationItems();
+    const items = getNavigationItems(companyItem);
 
     const desktopNavigationItems = items.filter((item) => item.name !== MORE_SEPARATOR_NAME);
     const mobileNavigationBottomItems = items.filter(
@@ -80,7 +83,7 @@ const useNavigationItems = () => {
       mobileNavigationBottomItems,
       mobileNavigationMoreItems,
     };
-  }, []);
+  }, [companyItem]);
 };
 
 export const Navigation = () => {

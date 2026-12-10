@@ -17,6 +17,7 @@ const prismaMock = {
   },
   user: {
     findMany: vi.fn(),
+    findUnique: vi.fn(),
   },
 };
 
@@ -120,6 +121,15 @@ describe("CompanyRepository", () => {
       );
     });
 
+    it("only includes accepted memberships", async () => {
+      prismaMock.team.findFirst.mockResolvedValue(null);
+
+      await repository.findBySlugIncludeMembers("acme");
+
+      const { select } = prismaMock.team.findFirst.mock.calls[0][0];
+      expect(select.members.where).toEqual({ accepted: true });
+    });
+
     it("never selects email or the user id", async () => {
       prismaMock.team.findFirst.mockResolvedValue(null);
 
@@ -182,6 +192,15 @@ describe("CompanyRepository", () => {
         expect.objectContaining({ where: { id: 1 }, data: { name: "Acme 2" } })
       );
       expect(result).toEqual(teamRow);
+    });
+  });
+
+  describe("findUserLocked", () => {
+    it("returns the locked flag or null", async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce({ locked: true });
+      expect(await repository.findUserLocked(7)).toBe(true);
+      prismaMock.user.findUnique.mockResolvedValueOnce(null);
+      expect(await repository.findUserLocked(8)).toBeNull();
     });
   });
 

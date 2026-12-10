@@ -4,6 +4,7 @@ import {
   companySlugSchema,
   createCompanyInputSchema,
   hexColorSchema,
+  MAX_LOGO_DATA_URL_LENGTH,
   updateCompanyInputSchema,
 } from "./companySchemas";
 
@@ -84,5 +85,11 @@ describe("updateCompanyInputSchema", () => {
 
   it("rejects an invalid color", () => {
     expect(updateCompanyInputSchema.safeParse({ brandColor: "red" }).success).toBe(false);
+  });
+
+  it("rejects an oversized logo", () => {
+    const result = updateCompanyInputSchema.safeParse({ logo: "a".repeat(MAX_LOGO_DATA_URL_LENGTH + 1) });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe("company_logo_invalid");
   });
 });

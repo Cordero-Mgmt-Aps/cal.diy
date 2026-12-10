@@ -15,6 +15,9 @@ export const companyNameSchema = z
 
 export const hexColorSchema = z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "company_color_invalid");
 
+// The image uploader caps files at 5 MB; base64 inflates that by about a third.
+export const MAX_LOGO_DATA_URL_LENGTH = Math.ceil((5_000_000 * 4) / 3) + 100;
+
 export const createCompanyInputSchema = z.object({
   name: companyNameSchema,
   slug: companySlugSchema,
@@ -23,7 +26,7 @@ export const createCompanyInputSchema = z.object({
 export const updateCompanyInputSchema = z.object({
   name: companyNameSchema.optional(),
   slug: companySlugSchema.optional(),
-  logo: z.string().nullable().optional(),
+  logo: z.string().max(MAX_LOGO_DATA_URL_LENGTH, "company_logo_invalid").nullable().optional(),
   brandColor: hexColorSchema.nullable().optional(),
   darkBrandColor: hexColorSchema.nullable().optional(),
 });

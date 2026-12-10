@@ -4,6 +4,7 @@ import { ErrorWithCode } from "@calcom/lib/errors";
 import { uploadLogo } from "@calcom/lib/server/avatar";
 import { resizeBase64Image } from "@calcom/lib/server/resizeBase64Image";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_LOGO_DATA_URL_LENGTH } from "../lib/companySchemas";
 import { CompanyService } from "./CompanyService";
 
 vi.mock("@calcom/lib/server/avatar", () => ({ uploadLogo: vi.fn() }));
@@ -25,6 +26,7 @@ const createRepositoryMock = () => ({
   create: vi.fn(),
   update: vi.fn(),
   addMember: vi.fn(),
+  findUserLocked: vi.fn(),
   removeMember: vi.fn(),
   updateMemberVisibility: vi.fn(),
   findUsersNotInTeam: vi.fn(),
@@ -127,6 +129,14 @@ describe("CompanyService", () => {
       expect(repository.update).toHaveBeenCalledWith(1, { logoUrl: "/api/avatar/key.png" });
     });
 
+    it("rejects an oversized logo before resizing", async () => {
+      repository.findFirst.mockResolvedValue(company);
+      const logo = `data:image/png;base64,${"A".repeat(MAX_LOGO_DATA_URL_LENGTH)}`;
+
+      await expect(service.update({ logo })).rejects.toMatchObject({ message: "company_logo_invalid" });
+      expect(resizeBase64Image).not.toHaveBeenCalled();
+    });
+
     it.each([
       "https://example.com/logo.png",
       "data:image/svg+xml;base64,AAA",
@@ -193,10 +203,19 @@ describe("CompanyService", () => {
   describe("members", () => {
     it("addMember adds to the company", async () => {
       repository.findFirst.mockResolvedValue(company);
+      repository.findUserLocked.mockResolvedValue(false);
 
       await service.addMember(7);
 
       expect(repository.addMember).toHaveBeenCalledWith({ teamId: 1, userId: 7 });
+    });
+
+    it.each([true, null])("addMember rejects a locked or missing user (%s)", async (locked) => {
+      repository.findFirst.mockResolvedValue(company);
+      repository.findUserLocked.mockResolvedValue(locked);
+
+      await expect(service.addMember(7)).rejects.toMatchObject({ message: "company_member_not_found" });
+      expect(repository.addMember).not.toHaveBeenCalled();
     });
 
     it("addMember throws NotFound without a company", async () => {

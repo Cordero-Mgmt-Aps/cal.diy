@@ -14,6 +14,7 @@ import { ErrorWithCode } from "@calcom/lib/errors";
 import { uploadLogo } from "@calcom/lib/server/avatar";
 import { resizeBase64Image } from "@calcom/lib/server/resizeBase64Image";
 import type { CreateCompanyInput, UpdateCompanyInput } from "../lib/companySchemas";
+import { MAX_LOGO_DATA_URL_LENGTH } from "../lib/companySchemas";
 
 const SEARCH_RESULTS_LIMIT = 10;
 const LOGO_DATA_URL_PREFIXES = [
@@ -65,7 +66,10 @@ export class CompanyService {
       data.logoUrl = null;
     } else if (input.logo !== undefined) {
       const logo = input.logo;
-      if (!LOGO_DATA_URL_PREFIXES.some((prefix) => logo.startsWith(prefix))) {
+      if (
+        logo.length > MAX_LOGO_DATA_URL_LENGTH ||
+        !LOGO_DATA_URL_PREFIXES.some((prefix) => logo.startsWith(prefix))
+      ) {
         throw ErrorWithCode.Factory.BadRequest("company_logo_invalid");
       }
       data.logoUrl = await uploadLogo({ teamId: company.id, logo: await resizeBase64Image(logo) });
@@ -87,6 +91,8 @@ export class CompanyService {
 
   async addMember(userId: number): Promise<void> {
     const company = await this.requireCompany();
+    const isLocked = await this.deps.companyRepository.findUserLocked(userId);
+    if (isLocked !== false) throw ErrorWithCode.Factory.NotFound("company_member_not_found");
     await this.deps.companyRepository.addMember({ teamId: company.id, userId });
   }
 

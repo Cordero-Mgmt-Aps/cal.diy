@@ -107,6 +107,7 @@ export class CompanyRepository {
         brandColor: true,
         darkBrandColor: true,
         members: {
+          where: { accepted: true },
           select: {
             showOnCompanyPage: true,
             user: {
@@ -163,6 +164,14 @@ export class CompanyRepository {
       ],
       skipDuplicates: true,
     });
+  }
+
+  async findUserLocked(userId: number): Promise<boolean | null> {
+    const user = await this.prismaClient.user.findUnique({
+      where: { id: userId },
+      select: { locked: true },
+    });
+    return user ? user.locked : null;
   }
 
   async removeMember({ teamId, userId }: { teamId: number; userId: number }): Promise<void> {

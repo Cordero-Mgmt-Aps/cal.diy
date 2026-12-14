@@ -66,26 +66,83 @@ describe("sanitizePublicEvent", () => {
     expect(event.subsetOfHosts[0].user.metadata).toEqual(secretMetadata);
   });
 
-  it("leaves a personal event shape otherwise unchanged", () => {
+  it("keeps only the listed fields of a personal event owner", () => {
     const event = {
       id: 1,
       metadata: { a: 1 },
-      owner: { username: "ana", name: "Ana", metadata: secretMetadata },
+      owner: { username: "ana", name: "Ana", metadata: secretMetadata, secretNote: "x", theme: "dark" },
       team: null,
-      subsetOfUsers: [{ username: "ana", name: "Ana" }],
+      subsetOfUsers: [{ username: "ana", name: "Ana", secretNote: "x" }],
     };
 
-    expect(sanitizePublicEvent(event)).toStrictEqual({
-      ...event,
-      owner: { username: "ana", name: "Ana", metadata: null },
+    const result = sanitizePublicEvent(event);
+
+    expect(result.owner).toStrictEqual({ username: "ana", name: "Ana", metadata: null, theme: null });
+    expect(result.subsetOfUsers).toStrictEqual([{ username: "ana", name: "Ana" }]);
+    expect(result.metadata).toEqual({ a: 1 });
+  });
+
+  it("drops unknown fields from hosts, owner and users", () => {
+    const event = {
+      ...teamEvent(),
+      owner: { ...hostUser(3, "cy"), secretNote: "x" },
+      subsetOfHosts: [{ user: { ...hostUser(1, "ana"), secretNote: "x" } }],
+      subsetOfUsers: [{ ...publicUser("ana"), secretNote: "x" }],
+      users: [{ ...publicUser("ana"), secretNote: "x" }],
+    };
+
+    expect(JSON.stringify(sanitizePublicEvent(event))).not.toContain("secretNote");
+  });
+
+  it("rebuilds the organization from its known fields", () => {
+    const organization = {
+      id: 9,
+      name: "Acme",
+      slug: "acme",
+      bannerUrl: null,
+      organizationSettings: { disableAutofillOnBookingPage: true, other: "x" },
+      metadata: { subscriptionId: "sub_org_secret" },
+    };
+    const result = sanitizePublicEvent({ ...teamEvent(), owner: { id: 3, name: "Cy", organization } });
+
+    expect(result.owner.organization).toStrictEqual({
+      id: 9,
+      name: "Acme",
+      slug: "acme",
+      bannerUrl: null,
+      organizationSettings: { disableAutofillOnBookingPage: true },
     });
   });
 
-  it("drops hosts outside the eligible set and the users derived from them", () => {
-    const result = sanitizePublicEvent(teamEvent(), new Set([1]));
+  it("nulls theme, metadata and the default schedule of a host", () => {
+    const user = { ...hostUser(1, "ana"), theme: "dark", defaultScheduleId: 4, brandColor: "#111111" };
+    const result = sanitizePublicEvent({ ...teamEvent(), subsetOfHosts: [{ user }] });
+
+    expect(result.subsetOfHosts[0].user).toMatchObject({
+      theme: null,
+      metadata: null,
+      defaultScheduleId: null,
+      brandColor: "#111111",
+    });
+  });
+
+  it("drops hosts and users outside the eligible sets", () => {
+    const result = sanitizePublicEvent(teamEvent(), {
+      userIds: new Set([1]),
+      usernames: new Set(["ana"]),
+    });
 
     expect(result.subsetOfHosts.map((host) => host.user.id)).toEqual([1]);
     expect(result.subsetOfUsers.map((user) => user.username)).toEqual(["ana"]);
     expect(JSON.stringify(result)).not.toContain("bo");
+  });
+
+  it("returns no users when nobody is eligible, whatever the host list holds", () => {
+    const result = sanitizePublicEvent(
+      { ...teamEvent(), subsetOfHosts: [] },
+      { userIds: new Set(), usernames: new Set() }
+    );
+
+    expect(result.subsetOfUsers).toEqual([]);
   });
 });

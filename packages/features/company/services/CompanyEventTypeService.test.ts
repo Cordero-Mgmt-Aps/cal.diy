@@ -317,6 +317,33 @@ describe("CompanyEventTypeService", () => {
     });
   });
 
+  describe("getEligibleMemberIdentities", () => {
+    it("returns null without loading members for a team that is not the company", async () => {
+      expect(await service.getEligibleMemberIdentities(company.id + 1)).toBeNull();
+      expect(companyRepo.findMembersIncludeUserState).not.toHaveBeenCalled();
+    });
+
+    it("returns null when there is no company", async () => {
+      companyRepo.findFirst.mockResolvedValue(null);
+      expect(await service.getEligibleMemberIdentities(1)).toBeNull();
+    });
+
+    it("returns ids and usernames of eligible members only", async () => {
+      companyRepo.findMembersIncludeUserState.mockResolvedValue([
+        member(1),
+        member(2, { locked: true }),
+        member(3, { showOnCompanyPage: false }),
+        member(4, { username: "dana" }),
+      ]);
+
+      expect(await service.getEligibleMemberIdentities(1)).toEqual({
+        userIds: [1, 4],
+        usernames: ["user1", "dana"],
+      });
+      expect(companyRepo.findMembersIncludeUserState).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("assertUpdateAllowed", () => {
     const asCompanyEvent = () =>
       eventRepo.findByIdIncludeTeam.mockResolvedValue({ id: 10, teamId: 1, team: { isCompany: true } });

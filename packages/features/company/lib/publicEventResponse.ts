@@ -1,17 +1,14 @@
 import { getCompanyEventTypeService } from "@calcom/features/company/di/CompanyEventTypeService.container";
 import { sanitizePublicEvent } from "./sanitizePublicEvent";
 
-type HostEntry = { user: { id: number } };
-
 type PublicEventInput = {
   teamId?: number | null;
-  subsetOfHosts?: HostEntry[];
-  hosts?: HostEntry[];
 };
 
 /**
- * Prepares the public event for any caller: private metadata is removed and, for the company team,
- * hidden or locked members are left out. Events without a team never reach the company check.
+ * Prepares the public event for any caller: private data is removed and, for the company team, only
+ * eligible members are kept, whatever the event's host list holds. Events without a team, and teams that
+ * are not the company, never query the members.
  */
 export async function toPublicEventResponse<
   T extends PublicEventInput & Parameters<typeof sanitizePublicEvent>[0],
@@ -19,9 +16,11 @@ export async function toPublicEventResponse<
   const teamId = event.teamId ?? null;
   if (teamId === null) return sanitizePublicEvent(event);
 
-  const hosts = event.subsetOfHosts ?? event.hosts ?? [];
-  const eligibleHosts = await getCompanyEventTypeService().filterEligibleHosts(teamId, hosts);
-  if (eligibleHosts.length === hosts.length) return sanitizePublicEvent(event);
+  const eligible = await getCompanyEventTypeService().getEligibleMemberIdentities(teamId);
+  if (!eligible) return sanitizePublicEvent(event);
 
-  return sanitizePublicEvent(event, new Set(eligibleHosts.map((host) => host.user.id)));
+  return sanitizePublicEvent(event, {
+    userIds: new Set(eligible.userIds),
+    usernames: new Set(eligible.usernames),
+  });
 }

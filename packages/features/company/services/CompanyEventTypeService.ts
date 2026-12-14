@@ -179,6 +179,19 @@ export class CompanyEventTypeService {
     return hosts.filter((host) => eligibleUserIds.has(host.user.id));
   }
 
+  async getEligibleMemberIdentities(
+    teamId: number
+  ): Promise<{ userIds: number[]; usernames: string[] } | null> {
+    if (!(await this.isCompanyTeam(teamId))) return null;
+
+    const members = await this.getEligibleMembers(teamId);
+    const usernames: string[] = [];
+    for (const { user } of members) {
+      if (user.username) usernames.push(user.username);
+    }
+    return { userIds: members.map((m) => m.userId), usernames };
+  }
+
   async isCompanyTeam(teamId: number): Promise<boolean> {
     const company = await this.deps.companyRepository.findFirst();
     return company?.id === teamId;

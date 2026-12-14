@@ -29,12 +29,32 @@ vi.mock("@sentry/nextjs", () => ({
   setUser: vi.fn(),
 }));
 
+const { eventServiceMock } = vi.hoisted(() => ({
+  eventServiceMock: {
+    listForAdmin: vi.fn(),
+    createEvent: vi.fn(),
+    setHosts: vi.fn(),
+    deleteEvent: vi.fn(),
+  },
+}));
+
+vi.mock("@calcom/features/company/di/CompanyEventTypeService.container", () => ({
+  getCompanyEventTypeService: () => eventServiceMock,
+}));
+
 const createCaller = createCallerFactory(companyRouter);
 
 const callerFor = (role: "ADMIN" | "USER") =>
   createCaller({
     user: { id: 1, role },
   } as unknown as Parameters<typeof createCaller>[0]);
+
+const validEvent = {
+  title: "Intro call",
+  slug: "intro-call",
+  length: 30,
+  location: { type: "phone" as const },
+};
 
 const adminCalls: [string, (caller: ReturnType<typeof callerFor>) => Promise<unknown>][] = [
   ["get", (c) => c.get()],
@@ -44,6 +64,10 @@ const adminCalls: [string, (caller: ReturnType<typeof callerFor>) => Promise<unk
   ["addMember", (c) => c.addMember({ userId: 2 })],
   ["removeMember", (c) => c.removeMember({ userId: 2 })],
   ["setMemberVisibility", (c) => c.setMemberVisibility({ userId: 2, showOnCompanyPage: false })],
+  ["listEvents", (c) => c.listEvents()],
+  ["createEvent", (c) => c.createEvent(validEvent)],
+  ["setEventHosts", (c) => c.setEventHosts({ eventTypeId: 5, userIds: [1] })],
+  ["deleteEvent", (c) => c.deleteEvent({ eventTypeId: 5 })],
 ];
 
 describe("companyRouter", () => {
@@ -55,7 +79,7 @@ describe("companyRouter", () => {
     it.each(adminCalls)("%s is FORBIDDEN and does not reach the service", async (_name, call) => {
       await expect(call(callerFor("USER"))).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-      for (const method of Object.values(serviceMock)) {
+      for (const method of [...Object.values(serviceMock), ...Object.values(eventServiceMock)]) {
         expect(method).not.toHaveBeenCalled();
       }
     });
@@ -122,6 +146,51 @@ describe("companyRouter", () => {
       await callerFor("ADMIN").searchUsers({ search: "  an  " });
 
       expect(serviceMock.searchUsers).toHaveBeenCalledWith("an");
+    });
+
+    it("listEvents returns the service result", async () => {
+      eventServiceMock.listForAdmin.mockResolvedValue({ events: [] });
+
+      expect(await callerFor("ADMIN").listEvents()).toEqual({ events: [] });
+    });
+
+    it("createEvent reaches the service with the parsed input", async () => {
+      eventServiceMock.createEvent.mockResolvedValue({ id: 5, slug: "intro-call" });
+
+      const result = await callerFor("ADMIN").createEvent(validEvent);
+
+      expect(result).toEqual({ id: 5, slug: "intro-call" });
+      expect(eventServiceMock.createEvent).toHaveBeenCalledWith(validEvent);
+    });
+
+    it("createEvent surfaces company_event_slug_taken as BAD_REQUEST", async () => {
+      eventServiceMock.createEvent.mockRejectedValue(
+        ErrorWithCode.Factory.BadRequest("company_event_slug_taken")
+      );
+
+      await expect(callerFor("ADMIN").createEvent(validEvent)).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "company_event_slug_taken",
+      });
+    });
+
+    it("createEvent rejects an invalid length before reaching the service", async () => {
+      await expect(callerFor("ADMIN").createEvent({ ...validEvent, length: 0 })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+      expect(eventServiceMock.createEvent).not.toHaveBeenCalled();
+    });
+
+    it("setEventHosts passes the input to the service, allowing an empty selection", async () => {
+      await callerFor("ADMIN").setEventHosts({ eventTypeId: 5, userIds: [] });
+
+      expect(eventServiceMock.setHosts).toHaveBeenCalledWith({ eventTypeId: 5, userIds: [] });
+    });
+
+    it("deleteEvent passes the event type id to the service", async () => {
+      await callerFor("ADMIN").deleteEvent({ eventTypeId: 5 });
+
+      expect(eventServiceMock.deleteEvent).toHaveBeenCalledWith(5);
     });
   });
 });

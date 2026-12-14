@@ -949,6 +949,7 @@ export class EventTypeRepository implements IEventTypesRepository {
           name: true,
           slug: true,
           parentId: true,
+          isCompany: true,
           rrTimestampBasis: true,
           bookingLimits: true,
           includeManagedEventsInLimits: true,

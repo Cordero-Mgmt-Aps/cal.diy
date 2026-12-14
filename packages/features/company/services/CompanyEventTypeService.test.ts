@@ -106,6 +106,18 @@ describe("CompanyEventTypeService", () => {
     });
   });
 
+  describe("isCompanyTeam", () => {
+    it("is true only for the company team id", async () => {
+      expect(await service.isCompanyTeam(company.id)).toBe(true);
+      expect(await service.isCompanyTeam(company.id + 1)).toBe(false);
+    });
+
+    it("is false without a company", async () => {
+      companyRepo.findFirst.mockResolvedValue(null);
+      expect(await service.isCompanyTeam(1)).toBe(false);
+    });
+  });
+
   describe("createEvent", () => {
     const input = {
       title: "Intro",

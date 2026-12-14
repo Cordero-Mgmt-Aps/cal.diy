@@ -30,7 +30,7 @@ export class TeamAccessUseCase {
     const filteredMemberships = await Promise.all(
       memberships.map(async (membership) => {
         // Organization memberships are excluded from this logic
-        if (membership.team.isOrganization) {
+        if (membership.team.isOrganization || membership.team.isCompany) {
           return null;
         }
 

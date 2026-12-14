@@ -31,6 +31,7 @@ interface getEventTypeByIdProps {
   isUserOrganizationAdmin: boolean;
   currentOrganizationId: number | null;
   userLocale?: string | null;
+  includeCompanyEventTypes?: boolean;
 }
 
 export type EventType = Awaited<ReturnType<typeof getEventTypeById>>;
@@ -43,6 +44,7 @@ export const getEventTypeById = async ({
   isTrpcCall = false,
   isUserOrganizationAdmin,
   userLocale,
+  includeCompanyEventTypes,
 }: getEventTypeByIdProps) => {
   const userSelect = {
     name: true,
@@ -62,6 +64,7 @@ export const getEventTypeById = async ({
     isUserOrganizationAdmin,
     currentOrganizationId,
     prisma,
+    includeCompanyEventTypes,
   });
 
   if (!rawEventType) {
@@ -274,6 +277,7 @@ export async function getRawEventType({
   isUserOrganizationAdmin,
   currentOrganizationId,
   prisma,
+  includeCompanyEventTypes,
 }: Omit<getEventTypeByIdProps, "isTrpcCall">) {
   const eventTypeRepo = new EventTypeRepository(prisma);
 
@@ -296,6 +300,7 @@ export async function getRawEventType({
   return await eventTypeRepo.findById({
     id: eventTypeId,
     userId,
+    includeCompanyEventTypes,
   });
 }
 

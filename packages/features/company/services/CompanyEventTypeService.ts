@@ -175,6 +175,11 @@ export class CompanyEventTypeService {
     return hosts.filter((host) => eligibleUserIds.has(host.user.id));
   }
 
+  async isCompanyTeam(teamId: number): Promise<boolean> {
+    const company = await this.deps.companyRepository.findFirst();
+    return company?.id === teamId;
+  }
+
   async isCompanyEventType(eventTypeId: number): Promise<boolean> {
     const event = await this.deps.companyEventTypeRepository.findByIdIncludeTeam(eventTypeId);
     return event?.team?.isCompany === true;

@@ -1,5 +1,4 @@
 import { getCompanyEventTypeService } from "@calcom/features/company/di/CompanyEventTypeService.container";
-import { getCompanyService } from "@calcom/features/company/di/CompanyService.container";
 import { TRPCError } from "@trpc/server";
 import { convertErrorWithCodeToTRPCError } from "../../../lib/toTRPCError";
 
@@ -7,8 +6,7 @@ import { convertErrorWithCodeToTRPCError } from "../../../lib/toTRPCError";
 // so service errors are converted here.
 async function isCompanyTeam(teamId: number): Promise<boolean> {
   try {
-    const company = await getCompanyService().getForAdmin();
-    return company?.id === teamId;
+    return await getCompanyEventTypeService().isCompanyTeam(teamId);
   } catch (error) {
     throw convertErrorWithCodeToTRPCError(error);
   }

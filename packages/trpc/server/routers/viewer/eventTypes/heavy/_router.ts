@@ -29,6 +29,8 @@ export const eventTypesRouter = router({
   update: createEventPbacProcedure("eventType.update", [MembershipRole.ADMIN, MembershipRole.OWNER])
     .input(ZUpdateInputSchema)
     .mutation(async ({ ctx, input }) => {
+      const { assertCompanyEventTypeUpdateAllowed } = await import("../../company/companyEventTypeGuards");
+      await assertCompanyEventTypeUpdateAllowed(input);
       const { updateHandler } = await import("./update.handler");
 
       return updateHandler({

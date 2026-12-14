@@ -10,22 +10,25 @@ const OTHER_TEAM_ID = 2;
 const COMPANY_EVENT_ID = 100;
 const PERSONAL_EVENT_ID = 200;
 
-const { prismaMock, handlers, companyServiceMock } = vi.hoisted(() => ({
-  prismaMock: {
-    eventType: { findUnique: vi.fn() },
-    booking: { findUniqueOrThrow: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-  },
-  handlers: {
-    getHandler: vi.fn(),
-    deleteHandler: vi.fn(),
-    updateHandler: vi.fn(),
-    duplicateHandler: vi.fn(),
-    getHostsForAssignmentHandler: vi.fn(),
-    getHostsForAvailabilityHandler: vi.fn(),
-    createWebhookHandler: vi.fn(),
-  },
-  companyServiceMock: { isInstanceAdmin: vi.fn(), getForAdmin: vi.fn() },
-}));
+const { prismaMock, handlers, companyServiceMock, companyRepositoryMock, companyEventTypeRepositoryMock } =
+  vi.hoisted(() => ({
+    prismaMock: {
+      eventType: { findUnique: vi.fn() },
+      booking: { findUniqueOrThrow: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    },
+    handlers: {
+      getHandler: vi.fn(),
+      deleteHandler: vi.fn(),
+      updateHandler: vi.fn(),
+      duplicateHandler: vi.fn(),
+      getHostsForAssignmentHandler: vi.fn(),
+      getHostsForAvailabilityHandler: vi.fn(),
+      createWebhookHandler: vi.fn(),
+    },
+    companyServiceMock: { isInstanceAdmin: vi.fn(), getForAdmin: vi.fn() },
+    companyRepositoryMock: { findFirst: vi.fn(), findMembersIncludeUserState: vi.fn() },
+    companyEventTypeRepositoryMock: { findByIdIncludeTeam: vi.fn() },
+  }));
 
 vi.mock("@calcom/prisma", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@calcom/prisma")>()),
@@ -36,6 +39,17 @@ vi.mock("@calcom/prisma", async (importOriginal) => ({
 vi.mock("@calcom/features/company/di/CompanyService.container", () => ({
   getCompanyService: () => companyServiceMock,
 }));
+
+vi.mock("@calcom/features/company/di/CompanyEventTypeService.container", async () => {
+  const { CompanyEventTypeService } = await import(
+    "@calcom/features/company/services/CompanyEventTypeService"
+  );
+  const service = new CompanyEventTypeService({
+    companyRepository: companyRepositoryMock,
+    companyEventTypeRepository: companyEventTypeRepositoryMock,
+  } as unknown as ConstructorParameters<typeof CompanyEventTypeService>[0]);
+  return { getCompanyEventTypeService: () => service };
+});
 
 vi.mock("@calcom/features/auth/lib/userFromSessionUtils", () => ({
   getUserSession: vi.fn(async (ctx: { user: unknown }) => ({ user: ctx.user, session: {} })),
@@ -99,6 +113,12 @@ describe("company event access through the real router middleware", () => {
       async (userId: number) => userId === SESSION_ADMIN_ID
     );
     companyServiceMock.getForAdmin.mockResolvedValue({ id: COMPANY_TEAM_ID, members: [] });
+    companyRepositoryMock.findFirst.mockResolvedValue({ id: COMPANY_TEAM_ID });
+    companyEventTypeRepositoryMock.findByIdIncludeTeam.mockImplementation(async (id: number) => ({
+      id,
+      teamId: id === COMPANY_EVENT_ID ? COMPANY_TEAM_ID : null,
+      team: id === COMPANY_EVENT_ID ? { isCompany: true } : null,
+    }));
     prismaMock.eventType.findUnique.mockImplementation(async ({ where }: { where: { id: number } }) => {
       if (where.id === COMPANY_EVENT_ID) {
         return {
@@ -162,6 +182,46 @@ describe("company event access through the real router middleware", () => {
       expect(handlers.getHandler).toHaveBeenCalledTimes(1);
       expect(handlers.updateHandler).toHaveBeenCalledTimes(1);
       expect(handlers.deleteHandler).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("updating a company event as the instance admin", () => {
+    const rejected = async (extra: Record<string, unknown>) => {
+      await expect(
+        heavyCaller(admin).update({ id: COMPANY_EVENT_ID, ...extra } as Parameters<
+          ReturnType<typeof heavyCaller>["update"]
+        >[0])
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(handlers.updateHandler).not.toHaveBeenCalled();
+    };
+
+    it("refuses Cal Video and Google Meet locations", async () => {
+      await rejected({ locations: [{ type: "integrations:daily" }] });
+      await rejected({ locations: [{ type: "integrations:google:meet" }] });
+    });
+
+    it("refuses an enabled payment app", async () => {
+      await rejected({
+        metadata: { apps: { stripe: { enabled: true, price: 100, currency: "usd" } } },
+      });
+    });
+
+    it("refuses hosts and a schedule", async () => {
+      await rejected({ hosts: [{ userId: HOST_ID, isFixed: false }] });
+      await rejected({ schedule: 5 });
+    });
+
+    it("lets a title change through", async () => {
+      await heavyCaller(admin).update({ id: COMPANY_EVENT_ID, title: "Renamed" });
+      expect(handlers.updateHandler).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("searching team members", () => {
+    it("is FORBIDDEN on the company team for a non-admin", async () => {
+      await expect(
+        eventTypesCaller(host).searchTeamMembers({ teamId: COMPANY_TEAM_ID, limit: 20 })
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
 

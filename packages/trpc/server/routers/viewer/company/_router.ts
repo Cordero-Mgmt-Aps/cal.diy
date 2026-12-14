@@ -1,4 +1,9 @@
 import {
+  companyEventIdInputSchema,
+  createCompanyEventInputSchema,
+  setCompanyEventHostsInputSchema,
+} from "@calcom/features/company/lib/companyEventSchemas";
+import {
   createCompanyInputSchema,
   updateCompanyInputSchema,
 } from "@calcom/features/company/lib/companySchemas";
@@ -68,6 +73,34 @@ export const companyRouter = router({
       const { getCompanyService } = await import("@calcom/features/company/di/CompanyService.container");
       await getCompanyService().setMemberVisibility(input.userId, input.showOnCompanyPage);
     }),
+
+  listEvents: companyAdminProcedure.query(async () => {
+    const { getCompanyEventTypeService } = await import(
+      "@calcom/features/company/di/CompanyEventTypeService.container"
+    );
+    return getCompanyEventTypeService().listForAdmin();
+  }),
+
+  createEvent: companyAdminProcedure.input(createCompanyEventInputSchema).mutation(async ({ input }) => {
+    const { getCompanyEventTypeService } = await import(
+      "@calcom/features/company/di/CompanyEventTypeService.container"
+    );
+    return getCompanyEventTypeService().createEvent(input);
+  }),
+
+  setEventHosts: companyAdminProcedure.input(setCompanyEventHostsInputSchema).mutation(async ({ input }) => {
+    const { getCompanyEventTypeService } = await import(
+      "@calcom/features/company/di/CompanyEventTypeService.container"
+    );
+    await getCompanyEventTypeService().setHosts(input);
+  }),
+
+  deleteEvent: companyAdminProcedure.input(companyEventIdInputSchema).mutation(async ({ input }) => {
+    const { getCompanyEventTypeService } = await import(
+      "@calcom/features/company/di/CompanyEventTypeService.container"
+    );
+    await getCompanyEventTypeService().deleteEvent(input.eventTypeId);
+  }),
 
   myCompany: authedProcedure.query(async ({ ctx }) => {
     const { getCompanyService } = await import("@calcom/features/company/di/CompanyService.container");

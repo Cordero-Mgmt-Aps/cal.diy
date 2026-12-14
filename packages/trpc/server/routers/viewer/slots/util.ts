@@ -355,6 +355,7 @@ export class AvailableSlotsService {
   private async getEventTypeId({
     slug,
     eventTypeSlug,
+    isTeamEvent,
     organizationDetails,
   }: {
     slug?: string;
@@ -363,6 +364,18 @@ export class AvailableSlotsService {
     organizationDetails?: { currentOrgDomain: string | null; isValidOrgDomain: boolean };
   }) {
     if (!eventTypeSlug || !slug) return null;
+
+    if (isTeamEvent) {
+      const { getCompanyEventTypeService } = await import(
+        "@calcom/features/company/di/CompanyEventTypeService.container"
+      );
+      const id = await getCompanyEventTypeService().findEventTypeIdBySlugs({
+        companySlug: slug,
+        eventSlug: eventTypeSlug,
+      });
+      if (!id) throw new TRPCError({ code: "NOT_FOUND" });
+      return id;
+    }
 
     const userId = await this.getUserIdFromUsername(
       slug,
@@ -912,11 +925,22 @@ export class AvailableSlotsService {
       logger.settings.minLevel = 2;
     }
 
-    const eventType = await this.getRegularOrDynamicEventType(input, orgDetails);
+    const loadedEventType = await this.getRegularOrDynamicEventType(input, orgDetails);
 
-    if (!eventType) {
+    if (!loadedEventType) {
       throw new TRPCError({ code: "NOT_FOUND" });
     }
+
+    const { getCompanyEventTypeService } = await import(
+      "@calcom/features/company/di/CompanyEventTypeService.container"
+    );
+    const eventType = {
+      ...loadedEventType,
+      hosts: await getCompanyEventTypeService().filterEligibleHosts(
+        "teamId" in loadedEventType ? loadedEventType.teamId : null,
+        loadedEventType.hosts
+      ),
+    };
 
     // Use "slots" mode to enable cache when available for getting calendar availability
     const mode: CalendarFetchMode = "slots";

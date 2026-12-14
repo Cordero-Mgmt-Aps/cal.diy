@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getPublicPage, notFound } = vi.hoisted(() => ({
+const { getPublicPage, getPublicEvents, notFound } = vi.hoisted(() => ({
   getPublicPage: vi.fn(),
+  getPublicEvents: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -9,6 +10,9 @@ const { getPublicPage, notFound } = vi.hoisted(() => ({
 
 vi.mock("@calcom/features/company/di/CompanyService.container", () => ({
   getCompanyService: () => ({ getPublicPage }),
+}));
+vi.mock("@calcom/features/company/di/CompanyEventTypeService.container", () => ({
+  getCompanyEventTypeService: () => ({ getPublicEvents }),
 }));
 vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("react", async () => ({
@@ -34,6 +38,7 @@ const company = {
 describe("/team/[slug] page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getPublicEvents.mockResolvedValue([]);
   });
 
   it("calls notFound for an unknown slug", async () => {
@@ -43,12 +48,14 @@ describe("/team/[slug] page", () => {
     expect(notFound).toHaveBeenCalled();
   });
 
-  it("passes only the DTO to the view", async () => {
+  it("passes only the DTOs to the view", async () => {
+    const events = [{ slug: "intro", title: "Intro", length: 30, descriptionHtml: null }];
     getPublicPage.mockResolvedValue(company);
+    getPublicEvents.mockResolvedValue(events);
 
     const element = await Page({ params: Promise.resolve({ slug: "acme" }) });
 
-    expect(element.props).toEqual({ company });
+    expect(element.props).toEqual({ company, events });
   });
 
   it("decodes the slug before the lookup", async () => {

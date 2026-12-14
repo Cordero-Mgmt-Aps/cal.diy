@@ -8,7 +8,9 @@ vi.mock("@calcom/features/bookings/Booker/utils/use-brand-colors", () => ({
 }));
 
 vi.mock("@calcom/lib/hooks/useLocale", () => ({
-  useLocale: () => ({ t: (key: string) => key }),
+  useLocale: () => ({
+    t: (key: string, opts?: { length?: number }) => (opts ? `${key}:${opts.length}` : key),
+  }),
 }));
 
 vi.mock("@calcom/ui/components/avatar", () => ({
@@ -51,5 +53,27 @@ describe("CompanyPublicView", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Acme");
     expect(screen.getByAltText("Acme").getAttribute("src")).toContain("ui-avatars.com");
+  });
+
+  it("renders no events section when the list is empty", () => {
+    render(<CompanyPublicView company={baseCompany} events={[]} />);
+
+    expect(screen.queryByTestId("company-events")).toBeNull();
+  });
+
+  it("lists events linking to their booking pages", () => {
+    render(
+      <CompanyPublicView
+        company={baseCompany}
+        events={[{ slug: "intro", title: "Intro call", length: 30, descriptionHtml: "<p>Hello</p>" }]}
+      />
+    );
+
+    expect(screen.getByText("company_page_events")).toBeTruthy();
+    const link = screen.getByTestId("company-event-link");
+    expect(link.getAttribute("href")).toBe("/team/acme/intro");
+    expect(link.textContent).toContain("Intro call");
+    expect(link.textContent).toContain("company_event_duration:30");
+    expect(link.textContent).toContain("Hello");
   });
 });

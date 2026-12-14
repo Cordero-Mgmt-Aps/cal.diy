@@ -4,14 +4,15 @@ import { useBrandColors } from "@calcom/features/bookings/Booker/utils/use-brand
 import { DEFAULT_DARK_BRAND_COLOR, DEFAULT_LIGHT_BRAND_COLOR } from "@calcom/lib/constants";
 import { getPlaceholderAvatar } from "@calcom/lib/defaultAvatarImage";
 import type { CompanyPublicPageDto } from "@calcom/lib/dto/CompanyDto";
+import type { CompanyPublicEventDto } from "@calcom/lib/dto/CompanyEventTypeDto";
 import { getUserAvatarUrl } from "@calcom/lib/getAvatarUrl";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Avatar } from "@calcom/ui/components/avatar";
 import Link from "next/link";
 
-export type CompanyPublicViewProps = { company: CompanyPublicPageDto };
+export type CompanyPublicViewProps = { company: CompanyPublicPageDto; events?: CompanyPublicEventDto[] };
 
-export function CompanyPublicView({ company }: CompanyPublicViewProps) {
+export function CompanyPublicView({ company, events = [] }: CompanyPublicViewProps) {
   const { t } = useLocale();
   useBrandColors({
     brandColor: company.brandColor ?? DEFAULT_LIGHT_BRAND_COLOR,
@@ -26,6 +27,35 @@ export function CompanyPublicView({ company }: CompanyPublicViewProps) {
           {company.name}
         </h1>
       </div>
+
+      {events.length > 0 && (
+        <section className="mb-8" data-testid="company-events">
+          <h2 className="text-emphasis mb-3 text-base font-semibold">{t("company_page_events")}</h2>
+          <ul className="border-subtle bg-default divide-subtle divide-y rounded-md border">
+            {events.map((event) => (
+              <li key={event.slug}>
+                <Link
+                  href={`/team/${company.slug}/${event.slug}`}
+                  prefetch={false}
+                  className="hover:bg-cal-muted block p-4 transition first:rounded-t-md last:rounded-b-md"
+                  data-testid="company-event-link">
+                  <span className="text-emphasis text-sm font-semibold">{event.title}</span>
+                  <span className="text-subtle ml-2 text-sm">
+                    {t("company_event_duration", { length: event.length })}
+                  </span>
+                  {event.descriptionHtml && (
+                    // biome-ignore lint/security/noDangerouslySetInnerHtml: description is sanitized server-side
+                    <div
+                      className="text-subtle wrap-break-word mt-1 line-clamp-3 text-sm"
+                      dangerouslySetInnerHTML={{ __html: event.descriptionHtml }}
+                    />
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {company.members.length === 0 ? (
         <p className="text-subtle text-center text-sm" data-testid="company-empty">

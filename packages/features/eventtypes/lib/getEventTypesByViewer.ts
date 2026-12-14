@@ -249,7 +249,7 @@ export const getEventTypesByViewer = async (user: User, filters?: Filters) => {
     await Promise.all(
       memberships
         .filter((mmship) => {
-          if (mmship.team.isOrganization) {
+          if (mmship.team.isOrganization || mmship.team.isCompany) {
             return false;
           } else {
             if (!filters || !hasFilter(filters)) {

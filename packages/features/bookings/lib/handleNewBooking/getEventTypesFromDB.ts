@@ -223,9 +223,17 @@ export const getEventTypesFromDB = async (eventTypeId: number) => {
 
   const usersWithSelectedCalendars = users.map((user) => withSelectedCalendars(user));
 
+  const { getCompanyEventTypeService } = await import(
+    "@calcom/features/company/di/CompanyEventTypeService.container"
+  );
+  const eligibleHosts = await getCompanyEventTypeService().filterEligibleHosts(
+    eventType.teamId,
+    hostsWithSelectedCalendars
+  );
+
   return {
     ...restEventType,
-    hosts: hostsWithSelectedCalendars,
+    hosts: eligibleHosts,
     users: usersWithSelectedCalendars,
     metadata: EventTypeMetaDataSchema.parse(eventType?.metadata || {}),
     recurringEvent: parseRecurringEvent(eventType?.recurringEvent),

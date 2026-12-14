@@ -54,6 +54,10 @@ export const eventTypesRouter = router({
   getEventTypesFromGroup: authedProcedure
     .input(ZGetEventTypesFromGroupSchema)
     .query(async ({ ctx, input }) => {
+      if (input.group.teamId) {
+        const { assertInstanceAdminForCompanyTeam } = await import("../company/companyEventTypeGuards");
+        await assertInstanceAdminForCompanyTeam({ user: ctx.user, teamId: input.group.teamId });
+      }
       const { getEventTypesFromGroup } = await import("./getEventTypesFromGroup.handler");
 
       const timer = logP(`getEventTypesFromGroup(${ctx.user.id})`);
@@ -240,6 +244,8 @@ export const eventTypesRouter = router({
   searchTeamMembers: authedProcedure
     .input(ZSearchTeamMembersInputSchema)
     .query(async ({ ctx, input }) => {
+      const { assertInstanceAdminForCompanyTeam } = await import("../company/companyEventTypeGuards");
+      await assertInstanceAdminForCompanyTeam({ user: ctx.user, teamId: input.teamId });
       const { searchTeamMembersHandler } = await import("./searchTeamMembers.handler");
 
       return searchTeamMembersHandler({

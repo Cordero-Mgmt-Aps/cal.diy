@@ -415,7 +415,7 @@ export const EventSetupTab = (
             </div>
           </div>
         </Tooltip>
-        {eventType.schedulingType === SchedulingType.ROUND_ROBIN && !isPlatform && (
+        {eventType.schedulingType === SchedulingType.ROUND_ROBIN && !isPlatform && !team?.isCompany && (
           <HostLocations eventTypeId={eventType.id} locationOptions={props.locationOptions} />
         )}
       </div>

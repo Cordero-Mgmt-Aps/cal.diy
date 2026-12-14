@@ -5,6 +5,7 @@ import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
 import { SkeletonText } from "@calcom/ui/components/skeleton";
 import { CompanyDetailsForm } from "../components/CompanyDetailsForm";
+import { CompanyEventsSection } from "../components/CompanyEventsSection";
 import { CompanyMembersSection } from "../components/CompanyMembersSection";
 import { CreateCompanyForm } from "../components/CreateCompanyForm";
 
@@ -34,6 +35,7 @@ export default function CompanyAdminView() {
         </Button>
       </div>
       <CompanyMembersSection members={data.members} />
+      <CompanyEventsSection companySlug={data.slug} />
     </div>
   );
 }

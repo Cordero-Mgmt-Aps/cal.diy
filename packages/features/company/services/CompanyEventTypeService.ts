@@ -101,6 +101,7 @@ export class CompanyEventTypeService {
 
   async deleteEvent(eventTypeId: number): Promise<void> {
     const company = await this.requireCompany();
+    await this.requireCompanyEvent(eventTypeId, company.id);
     const count = await this.deps.companyEventTypeRepository.deleteByIdAndTeamId({
       id: eventTypeId,
       teamId: company.id,

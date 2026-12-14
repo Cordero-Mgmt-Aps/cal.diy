@@ -115,7 +115,9 @@ describe("CompanyEventTypeRepository", () => {
 
     const count = await repository.deleteByIdAndTeamId({ id: 5, teamId: 1 });
 
-    expect(prismaMock.eventTypeCustomInput.deleteMany).toHaveBeenCalledWith({ where: { eventTypeId: 5 } });
+    expect(prismaMock.eventTypeCustomInput.deleteMany).toHaveBeenCalledWith({
+      where: { eventTypeId: 5, eventType: { teamId: 1 } },
+    });
     expect(prismaMock.eventType.deleteMany).toHaveBeenCalledWith({ where: { id: 5, teamId: 1 } });
     expect(prismaMock.$transaction).toHaveBeenCalledWith(["inputs-op", "event-op"]);
     expect(count).toBe(1);

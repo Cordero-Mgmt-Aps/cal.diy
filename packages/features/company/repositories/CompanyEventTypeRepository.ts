@@ -120,7 +120,9 @@ export class CompanyEventTypeRepository {
 
   async deleteByIdAndTeamId({ id, teamId }: { id: number; teamId: number }): Promise<number> {
     const [, { count }] = await this.prismaClient.$transaction([
-      this.prismaClient.eventTypeCustomInput.deleteMany({ where: { eventTypeId: id } }),
+      this.prismaClient.eventTypeCustomInput.deleteMany({
+        where: { eventTypeId: id, eventType: { teamId } },
+      }),
       this.prismaClient.eventType.deleteMany({ where: { id, teamId } }),
     ]);
     return count;

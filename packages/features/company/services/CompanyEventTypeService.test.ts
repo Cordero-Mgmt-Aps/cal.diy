@@ -190,6 +190,23 @@ describe("CompanyEventTypeService", () => {
   });
 
   describe("deleteEvent", () => {
+    beforeEach(() => {
+      eventRepo.findByIdIncludeTeam.mockResolvedValue({ id: 10, teamId: 1, team: { isCompany: true } });
+    });
+
+    it("refuses an event of another team, a personal event or an unknown event", async () => {
+      eventRepo.findByIdIncludeTeam.mockResolvedValueOnce({ id: 10, teamId: 2, team: { isCompany: false } });
+      await rejectsWith(service.deleteEvent(10), "company_event_not_found");
+
+      eventRepo.findByIdIncludeTeam.mockResolvedValueOnce({ id: 10, teamId: null, team: null });
+      await rejectsWith(service.deleteEvent(10), "company_event_not_found");
+
+      eventRepo.findByIdIncludeTeam.mockResolvedValueOnce(null);
+      await rejectsWith(service.deleteEvent(11), "company_event_not_found");
+
+      expect(eventRepo.deleteByIdAndTeamId).not.toHaveBeenCalled();
+    });
+
     it("deletes scoped to the company", async () => {
       eventRepo.deleteByIdAndTeamId.mockResolvedValue(1);
       await service.deleteEvent(10);

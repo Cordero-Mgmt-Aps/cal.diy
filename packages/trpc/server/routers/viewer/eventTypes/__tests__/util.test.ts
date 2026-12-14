@@ -5,6 +5,12 @@ import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { authedProcedure } from "../../../procedures/authedProcedure";
 import { createEventPbacProcedure, ensureEmailOrPhoneNumberIsPresent } from "../util";
 
+const { isInstanceAdminMock } = vi.hoisted(() => ({ isInstanceAdminMock: vi.fn() }));
+
+vi.mock("@calcom/features/company/di/CompanyService.container", () => ({
+  getCompanyService: () => ({ isInstanceAdmin: isInstanceAdminMock }),
+}));
+
 describe("createEventPbacProcedure", () => {
   const mockPrisma = {
     eventType: {
@@ -28,6 +34,8 @@ describe("createEventPbacProcedure", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps implementations, so reset the answer explicitly to stop a refusal leaking into later cases
+    isInstanceAdminMock.mockResolvedValue(true);
   });
 
   describe("personal events", () => {
@@ -202,7 +210,7 @@ describe("createEventPbacProcedure", () => {
       const procedure = createEventPbacProcedure("eventType.update");
       const middleware = getMiddleware(procedure);
 
-      // PermissionCheckService stub always returns true, so org admin access is always granted
+      // The permission check resolves to the instance-admin answer, mocked as true, so access is granted
       await expect(
         middleware({
           ctx: mockCtx,
@@ -214,6 +222,27 @@ describe("createEventPbacProcedure", () => {
           meta: undefined,
         })
       ).resolves.not.toThrow();
+    });
+
+    it("should refuse team event access when the user is not the instance admin", async () => {
+      isInstanceAdminMock.mockResolvedValue(false);
+      mockPrisma.eventType.findUnique = vi.fn().mockResolvedValue(teamEvent);
+
+      const procedure = createEventPbacProcedure("eventType.update");
+      const middleware = getMiddleware(procedure);
+
+      const result = middleware({
+        ctx: mockCtx,
+        input: { id: 2 },
+        next: mockNext,
+        path: "test",
+        type: "mutation",
+        getRawInput: async () => ({}),
+        meta: undefined,
+      });
+
+      await expect(result).rejects.toThrow(TRPCError);
+      await expect(result).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
 
@@ -419,7 +448,7 @@ describe("createEventPbacProcedure", () => {
       const procedure = createEventPbacProcedure("eventType.delete");
       const middleware = getMiddleware(procedure);
 
-      // PermissionCheckService stub always returns true
+      // The permission check resolves to the instance-admin answer, mocked as true
       await expect(
         middleware({
           ctx: mockCtx,
@@ -439,7 +468,7 @@ describe("createEventPbacProcedure", () => {
       const procedure = createEventPbacProcedure("eventType.create", [MembershipRole.OWNER]);
       const middleware = getMiddleware(procedure);
 
-      // PermissionCheckService stub always returns true
+      // The permission check resolves to the instance-admin answer, mocked as true
       await expect(
         middleware({
           ctx: mockCtx,

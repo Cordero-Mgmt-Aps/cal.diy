@@ -49,6 +49,14 @@ const ServerPage = async ({ params }: PageProps) => {
     throw new Error("Invalid Event Type id");
   }
   const eventTypeId = parsed.data.type;
+  if (session.user.role !== "ADMIN") {
+    const { getCompanyEventTypeService } = await import(
+      "@calcom/features/company/di/CompanyEventTypeService.container"
+    );
+    if (await getCompanyEventTypeService().isCompanyEventType(eventTypeId)) {
+      redirect("/event-types");
+    }
+  }
   const _headers = await headers();
   const _cookies = await cookies();
 

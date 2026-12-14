@@ -14,6 +14,12 @@ import type { RouterOutputs } from "@calcom/trpc/react";
 import { trpc } from "@calcom/trpc/react";
 import useMeQuery from "@calcom/trpc/react/hooks/useMeQuery";
 import { showToast } from "@calcom/ui/components/toast";
+import { CompanyEventAvailabilityTab } from "@calcom/web/modules/company/components/CompanyEventAvailabilityTab";
+import {
+  filterCompanyEventLocationOptions,
+  filterCompanyEventTabs,
+  filterOutPaymentApps,
+} from "@calcom/web/modules/company/lib/companyEventEditor";
 import { revalidateEventTypeEditPage } from "@calcom/web/app/(use-page-wrapper)/event-types/[type]/actions";
 import { TRPCClientError } from "@trpc/react-query";
 import dynamic from "next/dynamic";
@@ -118,11 +124,16 @@ const EventTypeWeb = ({
   const [isOpenAssignmentWarnDialog, setIsOpenAssignmentWarnDialog] = useState<boolean>(false);
   const [pendingRoute, setPendingRoute] = useState("");
   const { eventType, locationOptions, team, teamMembers, destinationCalendar } = rest;
+  const isCompanyEvent = !!team?.isCompany;
   const [slugExistsChildrenDialogOpen, setSlugExistsChildrenDialogOpen] = useState<ChildrenEventType[]>([]);
-  const { data: eventTypeApps, isPending: isPendingApps } = trpc.viewer.apps.integrations.useQuery({
+  const { data: allEventTypeApps, isPending: isPendingApps } = trpc.viewer.apps.integrations.useQuery({
     extendsFeature: "EventType",
     teamId: eventType.team?.id || eventType.parent?.teamId,
   });
+  const eventTypeApps =
+    isCompanyEvent && allEventTypeApps
+      ? { ...allEventTypeApps, items: filterOutPaymentApps(allEventTypeApps.items) }
+      : allEventTypeApps;
 
   const updateMutation = trpc.viewer.eventTypesHeavy.update.useMutation({
     onSuccess: async () => {
@@ -184,13 +195,15 @@ const EventTypeWeb = ({
     setup: (
       <EventSetupTab
         eventType={eventType}
-        locationOptions={locationOptions}
+        locationOptions={isCompanyEvent ? filterCompanyEventLocationOptions(locationOptions) : locationOptions}
         team={team}
         teamMembers={teamMembers}
         destinationCalendar={destinationCalendar}
       />
     ),
-    availability: (
+    availability: isCompanyEvent ? (
+      <CompanyEventAvailabilityTab teamMembers={teamMembers} />
+    ) : (
       <EventAvailabilityTab
         eventType={eventType}
         isTeamEvent={!!team}
@@ -232,7 +245,7 @@ const EventTypeWeb = ({
     watchTrigger: pathname,
     isTeamEventTypeDeleted: isTeamEventTypeDeleted.current,
     isleavingWithoutAssigningHosts: leaveWithoutAssigningHosts.current,
-    isTeamEventType: !!team,
+    isTeamEventType: !!team && !isCompanyEvent,
     assignedUsers: eventType.children,
     hosts: eventType.hosts,
     assignAllTeamMembers: eventType.assignAllTeamMembers,
@@ -342,7 +355,7 @@ const EventTypeWeb = ({
       isUpdating={updateMutation.isPending}
       isPlatform={false}
       tabName={tabName}
-      tabsNavigation={tabsNavigation}>
+      tabsNavigation={isCompanyEvent ? filterCompanyEventTabs(tabsNavigation) : tabsNavigation}>
       {slugExistsChildrenDialogOpen.length ? (
         <ManagedEventTypeDialog
           slugExistsChildrenDialogOpen={slugExistsChildrenDialogOpen}

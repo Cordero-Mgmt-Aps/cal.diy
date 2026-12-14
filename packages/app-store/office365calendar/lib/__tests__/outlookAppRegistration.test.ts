@@ -169,3 +169,12 @@ describe("outlookAppRegistration", () => {
     await expect(listOutlookAppRegistrationOptions()).resolves.toEqual([{ id: "a", displayName: "A" }]);
   });
 });
+
+describe("outlookAppRegistration module load", () => {
+  it("does not read the prisma default export while being imported", async () => {
+    vi.resetModules();
+    vi.doMock("@calcom/prisma", () => ({}));
+    await expect(import("../outlookAppRegistration")).resolves.toBeDefined();
+    vi.doUnmock("@calcom/prisma");
+  });
+});

@@ -16,7 +16,12 @@ export type OutlookAppKeys = {
 };
 
 // App-store cannot use the features DI containers, so the repository is built here.
-const repository = new OutlookAppRegistrationRepository(prisma);
+// Built on first use so that importing this module never touches the prisma binding.
+let repositoryInstance: OutlookAppRegistrationRepository | undefined;
+const getRepository = () => {
+  repositoryInstance ??= new OutlookAppRegistrationRepository(prisma);
+  return repositoryInstance;
+};
 
 export const getOutlookAuthorityUrl = (tenant: string, endpoint: "authorize" | "token") =>
   `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/${endpoint}`;
@@ -48,7 +53,7 @@ export const getInheritedDefaultKeys = async (): Promise<{
 
 export const getOutlookAppKeysByRegistrationId = async (id: string | null): Promise<OutlookAppKeys> => {
   const registrationId = id ?? OUTLOOK_DEFAULT_REGISTRATION_ID;
-  const row = await repository.findById(registrationId);
+  const row = await getRepository().findById(registrationId);
 
   if (!row) {
     if (id !== null && id !== OUTLOOK_DEFAULT_REGISTRATION_ID) {
@@ -85,10 +90,10 @@ export const getOutlookAppKeysByRegistrationId = async (id: string | null): Prom
 };
 
 export const getOutlookAppKeysForCredential = async (credentialId: number): Promise<OutlookAppKeys> => {
-  const registrationId = await repository.findRegistrationIdByCredentialId(credentialId);
+  const registrationId = await getRepository().findRegistrationIdByCredentialId(credentialId);
   return getOutlookAppKeysByRegistrationId(registrationId);
 };
 
-export const getOutlookAppRegistrationCount = async () => (await repository.findAllOptions()).length;
+export const getOutlookAppRegistrationCount = async () => (await getRepository().findAllOptions()).length;
 
-export const listOutlookAppRegistrationOptions = () => repository.findAllOptions();
+export const listOutlookAppRegistrationOptions = () => getRepository().findAllOptions();

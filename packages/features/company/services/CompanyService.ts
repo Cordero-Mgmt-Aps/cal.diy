@@ -13,6 +13,7 @@ import type {
 import { ErrorWithCode } from "@calcom/lib/errors";
 import { uploadLogo } from "@calcom/lib/server/avatar";
 import { resizeBase64Image } from "@calcom/lib/server/resizeBase64Image";
+import { UserPermissionRole } from "@calcom/prisma/enums";
 import type { CreateCompanyInput, UpdateCompanyInput } from "../lib/companySchemas";
 import { MAX_LOGO_DATA_URL_LENGTH } from "../lib/companySchemas";
 
@@ -26,7 +27,7 @@ const LOGO_DATA_URL_PREFIXES = [
 const sortKey = (member: { name: string | null; username: string | null }) =>
   member.name?.trim() || member.username || "";
 
-const compareByDisplayName = (
+export const compareByDisplayName = (
   a: { name: string | null; username: string | null },
   b: { name: string | null; username: string | null }
 ) => sortKey(a).localeCompare(sortKey(b), undefined, { sensitivity: "base" });
@@ -135,6 +136,10 @@ export class CompanyService {
   async getCompanySlugForMember(userId: number): Promise<{ slug: string } | null> {
     const slug = await this.deps.companyRepository.findSlugByMemberUserId(userId);
     return slug ? { slug } : null;
+  }
+
+  async isInstanceAdmin(userId: number): Promise<boolean> {
+    return (await this.deps.companyRepository.findUserRole(userId)) === UserPermissionRole.ADMIN;
   }
 
   private async requireCompany(): Promise<CompanyDto> {

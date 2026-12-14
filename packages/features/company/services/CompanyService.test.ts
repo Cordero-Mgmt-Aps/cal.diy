@@ -31,6 +31,7 @@ const createRepositoryMock = () => ({
   updateMemberVisibility: vi.fn(),
   findUsersNotInTeam: vi.fn(),
   findSlugByMemberUserId: vi.fn(),
+  findUserRole: vi.fn(),
 });
 
 const publicMember = (
@@ -352,6 +353,19 @@ describe("CompanyService", () => {
     it("returns null for a non-member", async () => {
       repository.findSlugByMemberUserId.mockResolvedValue(null);
       expect(await service.getCompanySlugForMember(7)).toBeNull();
+    });
+  });
+
+  describe("isInstanceAdmin", () => {
+    it("is true only for the ADMIN role", async () => {
+      repository.findUserRole.mockResolvedValueOnce("ADMIN");
+      expect(await service.isInstanceAdmin(1)).toBe(true);
+
+      repository.findUserRole.mockResolvedValueOnce("USER");
+      expect(await service.isInstanceAdmin(2)).toBe(false);
+
+      repository.findUserRole.mockResolvedValueOnce(null);
+      expect(await service.isInstanceAdmin(3)).toBe(false);
     });
   });
 });

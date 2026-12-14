@@ -14,7 +14,10 @@ const prismaMock = {
     createMany: vi.fn(),
     deleteMany: vi.fn(),
     updateMany: vi.fn(),
+    findMany: vi.fn(),
   },
+  host: { deleteMany: vi.fn() },
+  $transaction: vi.fn(),
   user: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
@@ -226,12 +229,45 @@ describe("CompanyRepository", () => {
   });
 
   describe("removeMember", () => {
-    it("deletes the membership for the team and user", async () => {
-      prismaMock.membership.deleteMany.mockResolvedValue({ count: 1 });
+    it("deletes the membership and the user's hosts of the team's events in one transaction", async () => {
+      prismaMock.host.deleteMany.mockReturnValue("host-op");
+      prismaMock.membership.deleteMany.mockReturnValue("membership-op");
+      prismaMock.$transaction.mockResolvedValue([{ count: 2 }, { count: 1 }]);
 
       await repository.removeMember({ teamId: 1, userId: 7 });
 
+      expect(prismaMock.host.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 7, eventType: { teamId: 1 } },
+      });
       expect(prismaMock.membership.deleteMany).toHaveBeenCalledWith({ where: { teamId: 1, userId: 7 } });
+      expect(prismaMock.$transaction).toHaveBeenCalledWith(["host-op", "membership-op"]);
+    });
+  });
+
+  describe("findMembersIncludeUserState", () => {
+    it("maps the membership id and never selects email", async () => {
+      const user = { name: "Ana", username: "ana", avatarUrl: null, locked: false };
+      prismaMock.membership.findMany.mockResolvedValue([
+        { id: 11, userId: 7, showOnCompanyPage: true, user },
+      ]);
+
+      const result = await repository.findMembersIncludeUserState(1);
+
+      expect(result).toEqual([{ membershipId: 11, userId: 7, showOnCompanyPage: true, user }]);
+      expect(prismaMock.membership.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { teamId: 1 } })
+      );
+      expect(hasKeyAtAnyDepth(prismaMock.membership.findMany.mock.calls[0][0], "email")).toBe(false);
+    });
+  });
+
+  describe("findUserRole", () => {
+    it("returns the role or null for an unknown user", async () => {
+      prismaMock.user.findUnique.mockResolvedValueOnce({ role: "ADMIN" });
+      expect(await repository.findUserRole(7)).toBe("ADMIN");
+
+      prismaMock.user.findUnique.mockResolvedValueOnce(null);
+      expect(await repository.findUserRole(8)).toBeNull();
     });
   });
 

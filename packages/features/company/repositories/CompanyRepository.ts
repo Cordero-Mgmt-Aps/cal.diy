@@ -4,7 +4,7 @@ import type {
   CompanyWithMembersDto,
 } from "@calcom/lib/dto/CompanyDto";
 import type { PrismaClient } from "@calcom/prisma";
-import { MembershipRole } from "@calcom/prisma/enums";
+import { MembershipRole, type UserPermissionRole } from "@calcom/prisma/enums";
 
 const companySelect = {
   id: true,
@@ -38,6 +38,13 @@ export type CompanyPublicPageRow = Omit<CompanyDto, "id"> & {
     showOnCompanyPage: boolean;
     user: { name: string | null; username: string | null; avatarUrl: string | null; locked: boolean };
   }[];
+};
+
+export type CompanyMemberUserStateRow = {
+  membershipId: number;
+  userId: number;
+  showOnCompanyPage: boolean;
+  user: { name: string | null; username: string | null; avatarUrl: string | null; locked: boolean };
 };
 
 export type CompanyUpdateData = Partial<{
@@ -175,7 +182,31 @@ export class CompanyRepository {
   }
 
   async removeMember({ teamId, userId }: { teamId: number; userId: number }): Promise<void> {
-    await this.prismaClient.membership.deleteMany({ where: { teamId, userId } });
+    await this.prismaClient.$transaction([
+      this.prismaClient.host.deleteMany({ where: { userId, eventType: { teamId } } }),
+      this.prismaClient.membership.deleteMany({ where: { teamId, userId } }),
+    ]);
+  }
+
+  async findMembersIncludeUserState(teamId: number): Promise<CompanyMemberUserStateRow[]> {
+    const memberships = await this.prismaClient.membership.findMany({
+      where: { teamId },
+      select: {
+        id: true,
+        userId: true,
+        showOnCompanyPage: true,
+        user: { select: { name: true, username: true, avatarUrl: true, locked: true } },
+      },
+    });
+    return memberships.map(({ id, ...rest }) => ({ membershipId: id, ...rest }));
+  }
+
+  async findUserRole(userId: number): Promise<UserPermissionRole | null> {
+    const user = await this.prismaClient.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    return user ? user.role : null;
   }
 
   async updateMemberVisibility({

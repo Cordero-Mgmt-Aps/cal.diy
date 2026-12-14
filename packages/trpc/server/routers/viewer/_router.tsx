@@ -23,6 +23,7 @@ import { i18nRouter } from "./i18n/_router";
 import { meRouter } from "./me/_router";
 import { oAuthRouter } from "./oAuth/_router";
 import { oooRouter } from "./ooo/_router";
+import { outlookAppRegistrationsRouter } from "./outlookAppRegistrations/_router";
 import { slotsRouter } from "./slots/_router";
 import { travelSchedulesRouter } from "./travelSchedules/_router";
 import { userAdminRouter } from "./users/_router";
@@ -39,6 +40,7 @@ export const viewerRouter = router({
   calendars: calendarsRouter,
   calVideo: calVideoRouter,
   company: companyRouter,
+  outlookAppRegistrations: outlookAppRegistrationsRouter,
   credentials: credentialsRouter,
   eventTypes: eventTypesRouter,
   eventTypesHeavy: heavyEventTypesRouter,

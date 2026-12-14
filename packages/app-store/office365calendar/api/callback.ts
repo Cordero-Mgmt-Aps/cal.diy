@@ -9,9 +9,10 @@ import logger from "@calcom/lib/logger";
 import prisma from "@calcom/prisma";
 import { Prisma } from "@calcom/prisma/client";
 
-import getAppKeysFromSlug from "../../_utils/getAppKeysFromSlug";
 import getInstalledAppPath from "../../_utils/getInstalledAppPath";
 import { decodeOAuthState } from "../../_utils/oauth/decodeOAuthState";
+import { getOutlookAuthorityUrl } from "../lib/outlookAppRegistration";
+import { resolveOutlookCallbackKeys } from "../lib/outlookConnect";
 
 const scopes = ["offline_access", "Calendars.Read", "Calendars.ReadWrite"];
 
@@ -32,11 +33,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return;
   }
 
-  let clientId = "";
-  let clientSecret = "";
-  const appKeys = await getAppKeysFromSlug("office365-calendar");
-  if (typeof appKeys.client_id === "string") clientId = appKeys.client_id;
-  if (typeof appKeys.client_secret === "string") clientSecret = appKeys.client_secret;
+  const resolved = await resolveOutlookCallbackKeys(req, state);
+  if (!resolved.ok) {
+    res.redirect(getInstalledAppPath({ variant: "calendar" }, "?error=outlook_registration_invalid"));
+    return;
+  }
+  const clientId = resolved.keys.clientId;
+  const clientSecret = resolved.keys.clientSecret;
   if (!clientId) return res.status(400).json({ message: "Office 365 client_id missing." });
   if (!clientSecret) return res.status(400).json({ message: "Office 365 client_secret missing." });
 
@@ -54,7 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     client_secret: clientSecret,
   });
 
-  const response = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", {
+  const response = await fetch(getOutlookAuthorityUrl(resolved.keys.tenant, "token"), {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
@@ -138,6 +141,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         key: responseBody,
         userId: req.session?.user.id,
         appId: "office365-calendar",
+        outlookAppRegistrationId: resolved.keys.registrationId,
       },
     });
     const selectedCalendarWhereUnique = {

@@ -255,7 +255,7 @@ describe("CompanyRepository", () => {
 
       expect(result).toEqual([{ membershipId: 11, userId: 7, showOnCompanyPage: true, user }]);
       expect(prismaMock.membership.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { teamId: 1 } })
+        expect.objectContaining({ where: { teamId: 1, accepted: true } })
       );
       expect(hasKeyAtAnyDepth(prismaMock.membership.findMany.mock.calls[0][0], "email")).toBe(false);
     });

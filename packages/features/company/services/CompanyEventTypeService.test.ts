@@ -355,6 +355,8 @@ describe("CompanyEventTypeService", () => {
       [{ locations: [{ type: "integrations:daily" }] }],
       [{ locations: [{ type: "inPerson", address: "x" }, { type: "integrations:google:meet" }] }],
       [{ locations: [{ nope: true }] }],
+      [{ locations: [{ type: "link", link: "javascript:alert(1)" }] }],
+      [{ locations: [{ type: "link" }] }],
     ])("refuses locations %j", async (patch) => {
       asCompanyEvent();
       await rejectsWith(

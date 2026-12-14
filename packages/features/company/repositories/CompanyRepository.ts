@@ -190,7 +190,7 @@ export class CompanyRepository {
 
   async findMembersIncludeUserState(teamId: number): Promise<CompanyMemberUserStateRow[]> {
     const memberships = await this.prismaClient.membership.findMany({
-      where: { teamId },
+      where: { teamId, accepted: true },
       select: {
         id: true,
         userId: true,

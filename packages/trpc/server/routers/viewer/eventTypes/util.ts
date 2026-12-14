@@ -112,6 +112,10 @@ export const createEventPbacProcedure = (
         })
     )
     .use(async ({ ctx, input, next }) => {
+      // Handlers act on either key; authorizing one while another is acted on would bypass the check.
+      if (input.id !== undefined && input.eventTypeId !== undefined && input.id !== input.eventTypeId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "id and eventTypeId must match" });
+      }
       const id = input.eventTypeId ?? input.id;
 
       const event = await ctx.prisma.eventType.findUnique({

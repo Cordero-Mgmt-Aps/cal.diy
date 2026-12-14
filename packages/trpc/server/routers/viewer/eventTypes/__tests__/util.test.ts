@@ -38,6 +38,28 @@ describe("createEventPbacProcedure", () => {
     isInstanceAdminMock.mockResolvedValue(true);
   });
 
+  describe("mismatched id and eventTypeId", () => {
+    it("is rejected as BAD_REQUEST before any lookup", async () => {
+      mockPrisma.eventType.findUnique = vi.fn();
+
+      const procedure = createEventPbacProcedure("eventType.update");
+      const middleware = getMiddleware(procedure);
+
+      await expect(
+        middleware({
+          ctx: mockCtx,
+          input: { id: 2, eventTypeId: 1 },
+          next: mockNext,
+          path: "test",
+          type: "mutation",
+          getRawInput: async () => ({}),
+          meta: undefined,
+        })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(mockPrisma.eventType.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
   describe("personal events", () => {
     const personalEvent = {
       id: 1,

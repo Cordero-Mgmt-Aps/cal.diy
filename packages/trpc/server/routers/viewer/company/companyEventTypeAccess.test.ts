@@ -18,6 +18,7 @@ const { prismaMock, handlers, companyServiceMock, companyRepositoryMock, company
     },
     handlers: {
       getHandler: vi.fn(),
+      getEventTypesFromGroup: vi.fn(),
       deleteHandler: vi.fn(),
       updateHandler: vi.fn(),
       duplicateHandler: vi.fn(),
@@ -62,6 +63,9 @@ vi.mock("@calcom/app-store/_utils/getDefaultLocations", () => ({
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), setUser: vi.fn() }));
 
 vi.mock("../eventTypes/get.handler", () => ({ getHandler: handlers.getHandler }));
+vi.mock("../eventTypes/getEventTypesFromGroup.handler", () => ({
+  getEventTypesFromGroup: handlers.getEventTypesFromGroup,
+}));
 vi.mock("../eventTypes/delete.handler", () => ({ deleteHandler: handlers.deleteHandler }));
 vi.mock("../eventTypes/heavy/update.handler", () => ({ updateHandler: handlers.updateHandler }));
 vi.mock("../eventTypes/heavy/duplicate.handler", () => ({ duplicateHandler: handlers.duplicateHandler }));
@@ -170,6 +174,46 @@ describe("company event access through the real router middleware", () => {
       expect(handlers.duplicateHandler).not.toHaveBeenCalled();
       expect(handlers.getHostsForAssignmentHandler).not.toHaveBeenCalled();
       expect(handlers.getHostsForAvailabilityHandler).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a mismatched id and eventTypeId", () => {
+    it("is rejected on delete and get for a non-admin and no handler runs", async () => {
+      await expect(
+        eventTypesCaller(personalOwner).delete({
+          id: COMPANY_EVENT_ID,
+          eventTypeId: PERSONAL_EVENT_ID,
+        } as Parameters<ReturnType<typeof eventTypesCaller>["delete"]>[0])
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(
+        eventTypesCaller(personalOwner).get({
+          id: COMPANY_EVENT_ID,
+          eventTypeId: PERSONAL_EVENT_ID,
+        } as Parameters<ReturnType<typeof eventTypesCaller>["get"]>[0])
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+      expect(handlers.deleteHandler).not.toHaveBeenCalled();
+      expect(handlers.getHandler).not.toHaveBeenCalled();
+      expect(prismaMock.eventType.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("listing event types of a group", () => {
+    const groupInput = (teamId: number) => ({
+      limit: 10,
+      group: { teamId, parentId: null },
+    });
+
+    it("is FORBIDDEN on the company team for a non-admin", async () => {
+      await expect(
+        eventTypesCaller(colleague).getEventTypesFromGroup(groupInput(COMPANY_TEAM_ID))
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(handlers.getEventTypesFromGroup).not.toHaveBeenCalled();
+    });
+
+    it("reaches the handler for the admin", async () => {
+      await eventTypesCaller(admin).getEventTypesFromGroup(groupInput(COMPANY_TEAM_ID));
+      expect(handlers.getEventTypesFromGroup).toHaveBeenCalledTimes(1);
     });
   });
 

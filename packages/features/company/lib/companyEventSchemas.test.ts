@@ -21,6 +21,8 @@ describe("companyEventLocationSchema", () => {
     { type: "inPerson", address: "" },
     { type: "userPhone", hostPhoneNumber: "123" },
     { type: "link", link: "not a url" },
+    { type: "link", link: "javascript:alert(1)" },
+    { type: "link", link: "data:text/html,hi" },
     { type: "link" },
   ])("rejects an invalid payload %j", (location) => {
     expect(companyEventLocationSchema.safeParse(location).success).toBe(false);

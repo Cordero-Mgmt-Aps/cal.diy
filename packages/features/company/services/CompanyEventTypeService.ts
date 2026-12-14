@@ -13,7 +13,11 @@ import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
 import { SchedulingType } from "@calcom/prisma/enums";
 import { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
 import { z } from "zod";
-import type { CreateCompanyEventInput, SetCompanyEventHostsInput } from "../lib/companyEventSchemas";
+import {
+  type CreateCompanyEventInput,
+  isHttpUrl,
+  type SetCompanyEventHostsInput,
+} from "../lib/companyEventSchemas";
 import { isAllowedCompanyEventLocationType, isEligibleCompanyHost } from "../lib/companyHostEligibility";
 import { compareByDisplayName } from "./CompanyService";
 
@@ -190,7 +194,12 @@ export class CompanyEventTypeService {
 
     const locations = locationsSchema.safeParse(input.locations);
     if (Array.isArray(input.locations)) {
-      if (!locations.success || locations.data.some((l) => !isAllowedCompanyEventLocationType(l.type))) {
+      if (
+        !locations.success ||
+        locations.data.some(
+          (l) => !isAllowedCompanyEventLocationType(l.type) || (l.type === "link" && !isHttpUrl(l.link))
+        )
+      ) {
         throw ErrorWithCode.Factory.BadRequest("company_event_location_not_allowed");
       }
     }

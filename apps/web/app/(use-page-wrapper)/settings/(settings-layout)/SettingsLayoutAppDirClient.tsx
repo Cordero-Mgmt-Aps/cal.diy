@@ -218,6 +218,11 @@ const getTabs = (
           trackingMetadata: { section: "admin", page: "company" },
         },
         {
+          name: "outlook_app_registrations",
+          href: "/settings/admin/outlook-registrations",
+          trackingMetadata: { section: "admin", page: "outlook_registrations" },
+        },
+        {
           name: "lockedSMS",
           href: "/settings/admin/lockedSMS",
           trackingMetadata: { section: "admin", page: "locked_sms" },

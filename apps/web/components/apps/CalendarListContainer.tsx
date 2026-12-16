@@ -101,7 +101,11 @@ export function CalendarListContainer({
   const { error, setQuery: setError } = useRouterQuery("error");
 
   useEffect(() => {
-    if (error === "account_already_linked" || error === "no_default_calendar") {
+    if (
+      error === "account_already_linked" ||
+      error === "no_default_calendar" ||
+      error === "outlook_registration_invalid"
+    ) {
       showToast(t(error), "error", { id: error });
       setError(undefined);
     }

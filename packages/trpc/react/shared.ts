@@ -12,6 +12,7 @@ export const ENDPOINTS = [
   "calendars",
   "calVideo",
   "company",
+  "outlookAppRegistrations",
   "credentials",
   "deploymentSetup",
   "eventTypes",

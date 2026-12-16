@@ -25,7 +25,7 @@ import { getTokenObjectFromCredential } from "../../_utils/oauth/getTokenObjectF
 import { OAuthManager } from "../../_utils/oauth/OAuthManager";
 import { oAuthManagerHelper } from "../../_utils/oauth/oAuthManagerHelper";
 import metadata from "../_metadata";
-import { getOfficeAppKeys } from "./getOfficeAppKeys";
+import { getOutlookAppKeysForCredential, getOutlookAuthorityUrl } from "./outlookAppRegistration";
 
 interface IRequest {
   method: string;
@@ -161,7 +161,8 @@ class Office365CalendarService implements Calendar {
       return `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
     }
 
-    return "https://login.microsoftonline.com/common/oauth2/v2.0/token";
+    const { tenant } = await getOutlookAppKeysForCredential(this.credential.id);
+    return getOutlookAuthorityUrl(tenant, "token");
   }
 
   private async getAuthCredentials(isDelegated: boolean) {
@@ -182,7 +183,8 @@ class Office365CalendarService implements Calendar {
       return { client_id, client_secret };
     }
 
-    return getOfficeAppKeys();
+    const keys = await getOutlookAppKeysForCredential(this.credential.id);
+    return { client_id: keys.clientId, client_secret: keys.clientSecret };
   }
 
   private async getAzureUserId(credential: CredentialForCalendarServiceWithTenantId) {

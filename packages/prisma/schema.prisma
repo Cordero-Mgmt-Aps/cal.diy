@@ -333,12 +333,15 @@ model Credential {
   delegationCredential      DelegationCredential?      @relation(fields: [delegationCredentialId], references: [id], onDelete: Cascade)
   integrationAttributeSyncs IntegrationAttributeSync[]
   hostLocations             HostLocation[]
+  outlookAppRegistrationId  String?
+  outlookAppRegistration    OutlookAppRegistration?    @relation(fields: [outlookAppRegistrationId], references: [id], onDelete: Restrict)
 
   @@index([appId])
   @@index([subscriptionId])
   @@index([invalid])
   @@index([userId, delegationCredentialId])
   @@index([teamId])
+  @@index([outlookAppRegistrationId])
 }
 
 enum IdentityProvider {
@@ -2850,4 +2853,15 @@ model AttributeSyncFieldMapping {
 
   @@unique([integrationAttributeSyncId, attributeId])
   @@index([integrationAttributeSyncId])
+}
+
+model OutlookAppRegistration {
+  id                    String       @id @default(uuid())
+  displayName           String
+  clientId              String
+  tenant                String
+  encryptedClientSecret String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  credentials           Credential[]
 }
